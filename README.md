@@ -30,7 +30,7 @@ Neem je een plan bij Open-Meteo, zet de sleutel dan als geheim in de repository:
 ## Aandachtspunten
 
 - De repository en de site zijn publiek, en de naam van het GitHub-account staat in het webadres.
-- In een publieke repository schakelt GitHub geplande taken uit na 60 dagen zonder activiteit in de repository. GitHub verwittigt daar vooraf over; zet ze dan weer aan onder **Actions**.
+- In een publieke repository schakelt GitHub geplande taken uit na 60 dagen zonder activiteit in de repository. De uurlijkse runs tellen niet als activiteit. Daarom zet de taak op de eerste van elke maand een lege wijziging ("keepalive") in de repository. Valt de taak toch stil, dan verwittigt GitHub vooraf; zet ze dan weer aan onder **Actions**.
 - Geplande taken starten bij drukte soms later dan gepland.
 - GitHub-servers delen hun IP-adressen met andere gebruikers, en Open-Meteo telt per IP-adres. Een run kan daardoor op een limiet botsen die anderen al gebruikt hebben. Het script probeert dan opnieuw en houdt anders het vorige bestand. Een afspraak met Open-Meteo of een betalend plan lost dat op.
 - Gegevens: ECMWF (CC BY 4.0), via Open-Meteo (open-meteo.com, CC BY 4.0). De bronvermelding staat in de tool.
