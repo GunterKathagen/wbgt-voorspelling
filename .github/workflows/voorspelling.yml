@@ -1,0 +1,61 @@
+name: WBGT-voorspelling
+
+# Elk uur kijken of er een nieuwe ECMWF-run is; alleen dan rekenen en publiceren.
+# De site staat op GitHub Pages (Settings > Pages > Source: GitHub Actions).
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Alles opnieuw berekenen"
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths: ["site/**", "scripts/**", ".github/workflows/**"]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: wbgt-voorspelling
+  cancel-in-progress: false
+
+jobs:
+  bouw:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      changed: ${{ steps.bouw.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - id: pages
+        uses: actions/configure-pages@v5
+      - id: bouw
+        run: node scripts/bouw.mjs
+        env:
+          OUT_DIR: _site
+          PAGES_URL: ${{ steps.pages.outputs.base_url }}
+          FORCE: ${{ inputs.force }}
+          OPEN_METEO_APIKEY: ${{ secrets.OPEN_METEO_APIKEY }}
+      - if: steps.bouw.outputs.changed == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  publiceer:
+    needs: bouw
+    if: needs.bouw.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,1 +1,54 @@
-# wbgt-voorspelling
+# WBGT-voorspelling voor de hittetool
+
+Dit project berekent automatisch de voorspelde WBGT (Wet Bulb Globe Temperature) voor België en publiceert die samen met de hittetool als website op GitHub Pages. Het doel is niet-commercieel: het algemeen belang en de bescherming van de gezondheid van werknemers bij hitte. De site heeft geen reclame en geen abonnement.
+
+## Wat er gebeurt
+
+- Elk uur kijkt een geplande taak (GitHub Actions) of het ECMWF een nieuwe run heeft. Die controle gebeurt via de metadata van Open-Meteo en telt niet mee voor de limieten.
+- Bij een nieuwe run van IFS HRES (9 km) wordt `wbgt_voorspelling.json` opnieuw berekend: uurwaarden van vandaag tot dag 7, voor 479 punten op een rooster van ongeveer 9 km over België.
+- Bij de ensembleruns van 00 en 12 UTC wordt `wbgt_ensemble.json` opnieuw berekend: per cel van 0,25 graden (86 cellen) en per dag het hoogste uur tussen 8 en 18 uur van elk van de 51 leden, in de zon en in de schaduw.
+- De WBGT wordt berekend volgens Liljegren et al. (2008), met dezelfde code als in de tool (`scripts/wbgt.mjs`).
+- De tool (`site/index.html`) en de twee bestanden worden samen gepubliceerd. Bezoekers lezen alleen die bestanden en spreken Open-Meteo zelf niet aan. Het verbruik hangt dus niet af van het aantal bezoekers.
+- Mislukt een stap, dan blijft het vorige bestand online. Lukt er niets, dan wordt de run als mislukt gemeld en krijgt de eigenaar van de repository een e-mail van GitHub.
+
+## Verbruik bij Open-Meteo
+
+Ongeveer 480 aanvragen per HRES-run (4 runs per dag) en ongeveer 2 200 per ensemblerun (2 per dag): samen ongeveer 6 300 per dag. De gratis limieten zijn 10 000 per dag, 5 000 per uur en 600 per minuut. Daarom wordt het ensemble in 6 delen opgehaald, met telkens een minuut pauze (ongeveer 7 minuten per run).
+
+## Eenmalig opzetten
+
+1. Maak op GitHub een nieuwe repository, bijvoorbeeld `wbgt-voorspelling`. Met een gratis account moet ze publiek zijn om GitHub Pages te kunnen gebruiken.
+2. Ga naar **Settings > Pages > Build and deployment** en kies bij **Source**: **GitHub Actions**.
+3. Zet de inhoud van deze map in de repository (**Add file > Upload files**): de mappen `scripts`, `site`, `.github` en dit bestand. Laat de map `.github` zich niet uploaden (verborgen map), maak dan via **Add file > Create new file** het bestand `.github/workflows/voorspelling.yml` aan en plak de inhoud erin.
+4. Het uploaden start de eerste run vanzelf. Volg ze onder **Actions**. Een volledige eerste run duurt ongeveer 7 minuten. Later kan je een run ook met de hand starten: **Actions > WBGT-voorspelling > Run workflow** (met "Alles opnieuw berekenen" als je niet op een nieuwe run wilt wachten).
+5. De site staat daarna op `https://<gebruikersnaam>.github.io/wbgt-voorspelling/`.
+
+## Betalend plan (optioneel)
+
+Neem je een plan bij Open-Meteo, zet de sleutel dan als geheim in de repository: **Settings > Secrets and variables > Actions > New repository secret**, naam `OPEN_METEO_APIKEY`. Zet de sleutel nooit in een bestand. Het script gebruikt dan de servers voor klanten en laat de pauzes weg.
+
+## Aandachtspunten
+
+- De repository en de site zijn publiek, en de naam van het GitHub-account staat in het webadres.
+- In een publieke repository schakelt GitHub geplande taken uit na 60 dagen zonder activiteit in de repository. GitHub verwittigt daar vooraf over; zet ze dan weer aan onder **Actions**.
+- Geplande taken starten bij drukte soms later dan gepland.
+- GitHub-servers delen hun IP-adressen met andere gebruikers, en Open-Meteo telt per IP-adres. Een run kan daardoor op een limiet botsen die anderen al gebruikt hebben. Het script probeert dan opnieuw en houdt anders het vorige bestand. Een afspraak met Open-Meteo of een betalend plan lost dat op.
+- Gegevens: ECMWF (CC BY 4.0), via Open-Meteo (open-meteo.com, CC BY 4.0). De bronvermelding staat in de tool.
+- De voorspelling is niet gekalibreerd of getoetst aan gemeten WBGT. Het vooruitzicht uit het ensemble is experimenteel.
+
+## Lokaal testen
+
+```
+OUT_DIR=_site node scripts/bouw.mjs
+python3 -m http.server 8000 --directory _site
+```
+
+Open daarna `http://localhost:8000`. Een rechtstreeks geopend bestand (`file://`) kan de twee JSON-bestanden niet laden; de tool haalt dan zelf live gegevens op.
+
+## Inhoud
+
+- `site/index.html`: de hittetool
+- `scripts/bouw.mjs`: haalt de gegevens op, berekent de WBGT en schrijft de twee bestanden
+- `scripts/wbgt.mjs`: WBGT-berekening volgens Liljegren et al. (2008)
+- `scripts/belgie.json`: omtrek van België, om de rasterpunten te kiezen
+- `.github/workflows/voorspelling.yml`: de geplande taak en de publicatie op GitHub Pages

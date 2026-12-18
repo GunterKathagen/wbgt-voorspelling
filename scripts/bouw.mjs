@@ -1,0 +1,226 @@
+// Bouwt de gegevensbestanden voor de hittetool:
+//  - wbgt_voorspelling.json: ECMWF IFS HRES (9 km), uurwaarden van vandaag tot dag 7, op een rooster van
+//    ongeveer 9 km over België (formaat "wbgt-be-1", hetzelfde formaat als het ALARO-bestand);
+//  - wbgt_ensemble.json: ECMWF IFS-ensemble 0,25 graden (51 leden), per rastercel en per dag het hoogste
+//    uur (8 tot 18 uur Brussel) van elk lid, in de zon en in de schaduw.
+// WBGT per punt en per uur volgens Liljegren et al. (2008), met dezelfde code als de tool (wbgt.mjs).
+// Gegevens: ECMWF (CC BY 4.0) via Open-Meteo (CC BY 4.0). Niet-commercieel gebruik, in het algemeen belang.
+//
+// Omgevingsvariabelen:
+//   OUT_DIR            map waarin de site wordt klaargezet (standaard _site)
+//   PAGES_URL          adres van de gepubliceerde site; wordt gebruikt om de vorige bestanden te hergebruiken
+//   FORCE              "true": alles opnieuw berekenen
+//   OPEN_METEO_APIKEY  optioneel, sleutel van een betalend plan (als geheim in GitHub, nooit in de code)
+//   GITHUB_EVENT_NAME  "push": site opnieuw publiceren met de vorige gegevens
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import WBGT from "./wbgt.mjs";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const BELGIE = JSON.parse(fs.readFileSync(path.join(HERE, "belgie.json"), "utf8"));
+const VARS = ["temperature_2m", "relative_humidity_2m", "wind_speed_10m", "shortwave_radiation", "surface_pressure"];
+const AW = [29, 26, 22, 18]; // actiewaarden art. V.1-3, § 2, tweede lid
+const GRID_H = { nx: 33, ny: 27, lon0: 2.5, lat0: 51.55, dlon: 0.12, dlat: 0.08 };    // ongeveer 8,5 op 8,9 km
+const GRID_E = { nx: 17, ny: 9, lon0: 2.375, lat0: 51.625, dlon: 0.25, dlat: 0.25 };  // rooster van het ECMWF-ensemble
+const TZ = "Europe/Brussels";
+const fDate = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" });
+const fHour = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", hourCycle: "h23" });
+const hourOf = (d) => parseInt(fHour.format(d), 10) % 24;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
+
+function inRings(lon, lat, rings) {
+  let inside = false;
+  for (const r of rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+    const [xi, yi] = r[i], [xj, yj] = r[j];
+    if ((yi > lat) !== (yj > lat) && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+// cellen waarvan het midden of een hoek in België ligt, zodat grensgemeenten een waarde krijgen
+function cellsFor(g) {
+  const idx = [], pts = [];
+  for (let r = 0; r < g.ny; r++) for (let c = 0; c < g.nx; c++) {
+    const lon = g.lon0 + (c + 0.5) * g.dlon, lat = g.lat0 - (r + 0.5) * g.dlat;
+    const hit = [[0, 0], [-0.45, -0.45], [0.45, -0.45], [-0.45, 0.45], [0.45, 0.45]]
+      .some(([a, b]) => inRings(lon + a * g.dlon, lat + b * g.dlat, BELGIE));
+    if (hit) { idx.push(r * g.nx + c); pts.push({ lat, lon }); }
+  }
+  return { idx, pts };
+}
+function hosts(env) {
+  const key = env.OPEN_METEO_APIKEY || "";
+  return key
+    ? { api: "https://customer-api.open-meteo.com", ens: "https://customer-ensemble-api.open-meteo.com", key, paid: true }
+    : { api: "https://api.open-meteo.com", ens: "https://ensemble-api.open-meteo.com", key: "", paid: false };
+}
+function url(base, pts, days, model, key) {
+  return base + "?latitude=" + pts.map((p) => p.lat.toFixed(3)).join(",") + "&longitude=" + pts.map((p) => p.lon.toFixed(3)).join(",")
+    + "&hourly=" + VARS.join(",") + "&models=" + model + "&forecast_days=" + days + "&timezone=UTC&wind_speed_unit=ms"
+    + (key ? "&apikey=" + encodeURIComponent(key) : "");
+}
+async function getJSON(u, label, tries = 4) {
+  for (let i = 1; i <= tries; i++) {
+    let r;
+    try { r = await fetch(u, { headers: { "User-Agent": "wbgt-voorspelling (GitHub Actions)" } }); }
+    catch (e) { log(label, "netwerkfout:", e.message); if (i === tries) throw e; await sleep(15000); continue; }
+    if (r.status === 429 || r.status >= 500) {
+      log(label, "HTTP", r.status, i < tries ? "opnieuw proberen" : "opgegeven");
+      if (i === tries) throw new Error("HTTP " + r.status);
+      await sleep(r.status === 429 ? 65000 : 15000); continue;
+    }
+    const j = await r.json().catch(() => null);
+    if (!r.ok || !j || j.error) throw new Error(label + ": HTTP " + r.status + " " + ((j && j.reason) || ""));
+    return j;
+  }
+}
+async function tryJSON(u) {
+  try { const r = await fetch(u, { cache: "no-store" }); return r.ok ? await r.json() : null; } catch { return null; }
+}
+async function metaRun(u) {
+  const m = await tryJSON(u);
+  const t = m && m.last_run_initialisation_time;
+  return typeof t === "number" ? new Date(t * 1000).toISOString() : null;
+}
+// WBGT in de zon en in de schaduw voor één punt en één uur. De straling is het gemiddelde over het
+// voorgaande uur; de zonnestand wordt daarom op het midden van dat uur berekend.
+function wbgtUur(t, lat, lon, ta, rh, v, S, p) {
+  if ([ta, rh, v, S, p].some((x) => x == null || !Number.isFinite(x))) return null;
+  S = Math.max(0, S);
+  const q = { date: new Date(t.getTime() - 1800000), lat, lon, taC: ta, rhPct: Math.min(100, Math.max(1, rh)), pHpa: p, v, z: 10, S };
+  const sh = WBGT.calc({ ...q, S: 0 }).wbgt, zo = S > 0 ? WBGT.calc(q).wbgt : sh;
+  return [zo, sh];
+}
+function encode16(arr, scale) {
+  const out = new Int16Array(arr.length);
+  for (let i = 0; i < arr.length; i++) {
+    const v = arr[i];
+    out[i] = Number.isFinite(v) ? Math.max(-32767, Math.min(32767, Math.round(v * scale))) : -32768;
+  }
+  return Buffer.from(out.buffer).toString("base64");
+}
+const r1 = (x) => Math.round(x * 10) / 10;
+
+// ---------- uurwaarden: IFS HRES 9 km, vandaag tot dag 7 ----------
+async function bouwUur(H, run) {
+  const { idx, pts } = cellsFor(GRID_H), B = 160, res = [];
+  log("uurwaarden:", pts.length, "punten");
+  for (let i = 0; i < pts.length; i += B) {
+    const ch = pts.slice(i, i + B);
+    const j = await getJSON(url(H.api + "/v1/forecast", ch, 8, "ecmwf_ifs", H.key), "uurwaarden " + (i / B + 1));
+    const a = Array.isArray(j) ? j : [j];
+    if (a.length !== ch.length) throw new Error("uurwaarden: aantal punten klopt niet");
+    res.push(...a);
+  }
+  const times = res[0].hourly.time.map((s) => new Date(Date.parse(s + "Z")));
+  const nt = times.length, nc = pts.length, n = nt * nc;
+  const A = { wbgt_zon: new Float32Array(n), wbgt_schaduw: new Float32Array(n), ta: new Float32Array(n), rh: new Float32Array(n), wind10: new Float32Array(n), straling: new Float32Array(n) };
+  let leeg = 0;
+  for (let k = 0; k < nc; k++) {
+    const h = res[k].hourly || {};
+    for (let t = 0; t < nt; t++) {
+      const i = t * nc + k, ta = h.temperature_2m?.[t], rh = h.relative_humidity_2m?.[t], v = h.wind_speed_10m?.[t], S = h.shortwave_radiation?.[t], p = h.surface_pressure?.[t];
+      const w = wbgtUur(times[t], pts[k].lat, pts[k].lon, ta, rh, v, S, p);
+      if (!w) { A.ta[i] = A.rh[i] = A.wind10[i] = A.straling[i] = A.wbgt_zon[i] = A.wbgt_schaduw[i] = NaN; leeg++; continue; }
+      A.ta[i] = ta; A.rh[i] = rh; A.wind10[i] = v; A.straling[i] = Math.max(0, S); A.wbgt_zon[i] = w[0]; A.wbgt_schaduw[i] = w[1];
+    }
+  }
+  const schaal = { wbgt_zon: 100, wbgt_schaduw: 100, ta: 100, rh: 10, wind10: 100, straling: 10 };
+  const data = {}; for (const k of Object.keys(schaal)) data[k] = encode16(A[k], schaal[k]);
+  log("uurwaarden klaar:", nt, "uren,", leeg, "lege waarden");
+  return {
+    formaat: "wbgt-be-1", bron: "ECMWF IFS HRES (9 km) via Open-Meteo", model: "ecmwf_ifs", run, aangemaakt: new Date().toISOString(),
+    raster: { nx: GRID_H.nx, lon0: GRID_H.lon0, lat0: GRID_H.lat0, dlon: GRID_H.dlon, dlat: GRID_H.dlat },
+    cellen: idx, tijden: times.map((d) => d.toISOString()), schaal, data,
+    licentie: "ECMWF-gegevens CC BY 4.0, via Open-Meteo (open-meteo.com, CC BY 4.0)"
+  };
+}
+
+// ---------- ensemble: IFS 0,25 graden, 51 leden, daagmaximum per lid ----------
+async function bouwEns(H, run, wait) {
+  const { idx, pts } = cellsFor(GRID_E), B = 17; // 17 punten x 51 leden x 5 variabelen weegt ongeveer 430 aanvragen
+  log("ensemble:", pts.length, "punten");
+  const perCel = [], dagSet = new Set();
+  for (let i = 0; i < pts.length; i += B) {
+    if (i && wait) await sleep(65000); // gratis: hoogstens 600 aanvragen per minuut
+    const ch = pts.slice(i, i + B);
+    const j = await getJSON(url(H.ens + "/v1/ensemble", ch, 9, "ecmwf_ifs025", H.key), "ensemble " + (i / B + 1));
+    const a = Array.isArray(j) ? j : [j];
+    if (a.length !== ch.length) throw new Error("ensemble: aantal punten klopt niet");
+    a.forEach((loc, li) => {
+      const h = loc.hourly, p0 = ch[li];
+      const T = h.time.map((s) => new Date(Date.parse(s + "Z")));
+      const sfx = Object.keys(h).filter((k) => k.startsWith("temperature_2m")).map((k) => k.slice(14));
+      const days = {}; // dag -> lid -> {z, s, n}
+      sfx.forEach((s, mi) => {
+        const ta = h["temperature_2m" + s], rh = h["relative_humidity_2m" + s], v = h["wind_speed_10m" + s], sw = h["shortwave_radiation" + s], pr = h["surface_pressure" + s];
+        if (!ta || !rh || !v || !sw || !pr) return;
+        for (let t = 0; t < T.length; t++) {
+          const hr = hourOf(T[t]); if (hr < 8 || hr > 18) continue;
+          const w = wbgtUur(T[t], p0.lat, p0.lon, ta[t], rh[t], v[t], sw[t], pr[t]); if (!w) continue;
+          const key = fDate.format(T[t]), D = days[key] || (days[key] = {}), M = D[mi] || (D[mi] = { z: -99, s: -99, n: 0 });
+          if (w[0] > M.z) M.z = w[0]; if (w[1] > M.s) M.s = w[1]; M.n++;
+        }
+      });
+      const out = {};
+      for (const [key, D] of Object.entries(days)) {
+        const z = [], s = [];
+        for (const M of Object.values(D)) if (M.n >= 6) { z.push(r1(M.z)); s.push(r1(M.s)); }
+        if (z.length >= 10) { out[key] = [z.sort((x, y) => x - y), s.sort((x, y) => x - y)]; dagSet.add(key); }
+      }
+      perCel.push(out);
+    });
+  }
+  const dagen = [...dagSet].sort();
+  log("ensemble klaar:", dagen.length, "dagen");
+  return {
+    formaat: "wbgt-ens-1", bron: "ECMWF IFS-ensemble 0,25° via Open-Meteo", model: "ecmwf_ifs025", run, aangemaakt: new Date().toISOString(),
+    leden: 51, aw: AW, uren: "8 tot 18 uur, Europe/Brussels",
+    raster: { nx: GRID_E.nx, lon0: GRID_E.lon0, lat0: GRID_E.lat0, dlon: GRID_E.dlon, dlat: GRID_E.dlat },
+    cellen: idx, dagen, data: perCel.map((c) => dagen.map((k) => c[k] || null)),
+    licentie: "ECMWF-gegevens CC BY 4.0, via Open-Meteo (open-meteo.com, CC BY 4.0)"
+  };
+}
+
+export async function main(env = process.env) {
+  const OUT = env.OUT_DIR || "_site";
+  fs.mkdirSync(OUT, { recursive: true });
+  const H = hosts(env), force = env.FORCE === "true", push = env.GITHUB_EVENT_NAME === "push";
+  const wait = !H.paid && env.TEST_NO_WAIT !== "1";
+  const base = env.PAGES_URL ? env.PAGES_URL.replace(/\/?$/, "/") : "";
+  const prevH = base ? await tryJSON(base + "wbgt_voorspelling.json") : null;
+  const prevE = base ? await tryJSON(base + "wbgt_ensemble.json") : null;
+  // metadata-aanvragen tellen niet mee voor de limieten van Open-Meteo
+  const runH = await metaRun("https://api.open-meteo.com/data/ecmwf_ifs/static/meta.json");
+  const runE = await metaRun("https://ensemble-api.open-meteo.com/data/ecmwf_ifs025_ensemble/static/meta.json");
+  const age = (f) => (f && Date.parse(f.aangemaakt)) ? Date.now() - Date.parse(f.aangemaakt) : Infinity;
+  const needH = force || !prevH || (runH ? prevH.run !== runH : age(prevH) > 6 * 3600000);
+  // het ensemble alleen bij de runs van 00 en 12 UTC, of als het bestand ouder is dan 30 uur (spaart aanvragen)
+  const needE = force || !prevE || age(prevE) > 30 * 3600000 || (runE && prevE.run !== runE && [0, 12].includes(new Date(runE).getUTCHours()));
+  log("vorige uurwaarden:", prevH ? prevH.run || prevH.aangemaakt : "geen", "| nieuwe run:", runH || "onbekend", "| bouwen:", needH);
+  log("vorig ensemble:", prevE ? prevE.run || prevE.aangemaakt : "geen", "| nieuwe run:", runE || "onbekend", "| bouwen:", needE);
+  if (!needH && !needE && !push) { setOutput(env, "changed", "false"); log("niets nieuws, site blijft zoals ze is"); return; }
+
+  let fout = 0, gebouwd = 0;
+  async function stap(need, prev, file, bouw) {
+    if (need) {
+      try { fs.writeFileSync(path.join(OUT, file), JSON.stringify(await bouw())); gebouwd++; return; }
+      catch (e) { fout++; console.log("::warning::" + file + " niet vernieuwd: " + e.message + (prev ? " (vorige versie blijft staan)" : "")); }
+    }
+    if (prev) fs.writeFileSync(path.join(OUT, file), JSON.stringify(prev));
+  }
+  await stap(needH, prevH, "wbgt_voorspelling.json", () => bouwUur(H, runH));
+  if (needH && needE && wait) await sleep(65000);
+  await stap(needE, prevE, "wbgt_ensemble.json", () => bouwEns(H, runE, wait));
+  fs.copyFileSync(path.join(HERE, "..", "site", "index.html"), path.join(OUT, "index.html"));
+  if (!gebouwd && !push) {
+    // niets nieuws kunnen maken: de site blijft staan, de run wordt als mislukt gemeld zodat de eigenaar een mail krijgt
+    setOutput(env, "changed", "false"); log("geen nieuwe gegevens kunnen maken"); process.exitCode = 1; return;
+  }
+  setOutput(env, "changed", "true");
+  log("klaar", fout ? "(met " + fout + " fout(en), zie de waarschuwingen)" : "");
+}
+function setOutput(env, k, v) { if (env.GITHUB_OUTPUT) fs.appendFileSync(env.GITHUB_OUTPUT, k + "=" + v + "\n"); }
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) main().catch((e) => { console.error(e); process.exit(1); });
