@@ -1,8 +1,9 @@
 // Bouwt de gegevensbestanden voor de hittetool:
 //  - wbgt_voorspelling.json: ECMWF IFS HRES (9 km), uurwaarden van vandaag tot dag 7, op een rooster van
 //    ongeveer 9 km over België (formaat "wbgt-be-1", hetzelfde formaat als het ALARO-bestand);
-//  - wbgt_ensemble.json: ECMWF IFS-ensemble 0,25 graden (51 leden), per rastercel en per dag het hoogste
-//    uur (8 tot 18 uur Brussel) van elk lid, in de zon en in de schaduw.
+//  - wbgt_ensemble.json: ECMWF IFS-ensemble 0,25 graden (51 leden), per rastercel, per dag en per uur
+//    (6 tot 22 uur Brussel) het 50e, 60e, 75e en 90e percentiel over de leden, in de zon en in de schaduw
+//    (formaat "wbgt-ens-2"; tot versie 1.27 van de tool was dat per lid het hoogste uur van de dag, "wbgt-ens-1").
 // WBGT per punt en per uur volgens Liljegren et al. (2008), met dezelfde code als de tool (wbgt.mjs).
 // Gegevens: ECMWF (CC BY 4.0) via Open-Meteo (CC BY 4.0). Niet-commercieel gebruik, in het algemeen belang.
 //
@@ -147,7 +148,15 @@ async function bouwUur(H, run) {
   };
 }
 
-// ---------- ensemble: IFS 0,25 graden, 51 leden, daagmaximum per lid ----------
+// ---------- ensemble: IFS 0,25 graden, 51 leden, percentielen per uur ----------
+// Per lid en per uur de WBGT; daarna per uur de percentielen over de leden. De tool leidt daaruit per dag af in welke
+// uren het gekozen percentiel boven een actiewaarde ligt. Open-Meteo levert uurwaarden; het ensemble zelf heeft een stap
+// van 3 uur, dus de uren zijn bij benadering.
+const ENS_Q = [50, 60, 75, 90], ENS_UREN = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22];
+function kwantiel(a, q) { // a oplopend gesorteerd; lineaire interpolatie tussen leden, zoals in de tool
+  const h = (a.length - 1) * q, i = Math.floor(h);
+  return i + 1 < a.length ? a[i] + (h - i) * (a[i + 1] - a[i]) : a[i];
+}
 async function bouwEns(H, run, wait) {
   const { idx, pts } = cellsFor(GRID_E), B = 17; // 17 punten x 51 leden x 5 variabelen weegt ongeveer 430 aanvragen
   log("ensemble:", pts.length, "punten");
@@ -162,22 +171,27 @@ async function bouwEns(H, run, wait) {
       const h = loc.hourly, p0 = ch[li];
       const T = h.time.map((s) => new Date(Date.parse(s + "Z")));
       const sfx = Object.keys(h).filter((k) => k.startsWith("temperature_2m")).map((k) => k.slice(14));
-      const days = {}; // dag -> lid -> {z, s, n}
-      sfx.forEach((s, mi) => {
+      const per = {}; // dag -> uur -> [zon[], schaduw[]]
+      sfx.forEach((s) => {
         const ta = h["temperature_2m" + s], rh = h["relative_humidity_2m" + s], v = h["wind_speed_10m" + s], sw = h["shortwave_radiation" + s], pr = h["surface_pressure" + s];
         if (!ta || !rh || !v || !sw || !pr) return;
         for (let t = 0; t < T.length; t++) {
-          const hr = hourOf(T[t]); if (hr < 8 || hr > 18) continue;
+          const hr = hourOf(T[t]); if (hr < ENS_UREN[0] || hr > ENS_UREN[ENS_UREN.length - 1]) continue;
           const w = wbgtUur(T[t], p0.lat, p0.lon, ta[t], rh[t], v[t], sw[t], pr[t]); if (!w) continue;
-          const key = fDate.format(T[t]), D = days[key] || (days[key] = {}), M = D[mi] || (D[mi] = { z: -99, s: -99, n: 0 });
-          if (w[0] > M.z) M.z = w[0]; if (w[1] > M.s) M.s = w[1]; M.n++;
+          const key = fDate.format(T[t]), D = per[key] || (per[key] = {}), U = D[hr] || (D[hr] = [[], []]);
+          U[0].push(w[0]); U[1].push(w[1]);
         }
       });
       const out = {};
-      for (const [key, D] of Object.entries(days)) {
-        const z = [], s = [];
-        for (const M of Object.values(D)) if (M.n >= 6) { z.push(r1(M.z)); s.push(r1(M.s)); }
-        if (z.length >= 10) { out[key] = [z.sort((x, y) => x - y), s.sort((x, y) => x - y)]; dagSet.add(key); }
+      for (const [key, D] of Object.entries(per)) {
+        // per percentiel een rij met een waarde per uur (x10, geheel getal; null als er te weinig leden zijn)
+        const zon = ENS_Q.map(() => []), sch = ENS_Q.map(() => []); let n = 0;
+        ENS_UREN.forEach((u) => {
+          const U = D[u], ok = U && U[0].length >= 10; if (ok) n++;
+          const zs = ok ? U[0].slice().sort((x, y) => x - y) : null, ss = ok ? U[1].slice().sort((x, y) => x - y) : null;
+          ENS_Q.forEach((q, qi) => { zon[qi].push(ok ? Math.round(kwantiel(zs, q / 100) * 10) : null); sch[qi].push(ok ? Math.round(kwantiel(ss, q / 100) * 10) : null); });
+        });
+        if (n >= 6) { out[key] = [zon, sch]; dagSet.add(key); }
       }
       perCel.push(out);
     });
@@ -185,8 +199,9 @@ async function bouwEns(H, run, wait) {
   const dagen = [...dagSet].sort();
   log("ensemble klaar:", dagen.length, "dagen");
   return {
-    formaat: "wbgt-ens-1", bron: "ECMWF IFS-ensemble 0,25° via Open-Meteo", model: "ecmwf_ifs025", run, aangemaakt: new Date().toISOString(),
-    leden: 51, aw: AW, uren: "8 tot 18 uur, Europe/Brussels",
+    formaat: "wbgt-ens-2", bron: "ECMWF IFS-ensemble 0,25° via Open-Meteo", model: "ecmwf_ifs025", run, aangemaakt: new Date().toISOString(),
+    leden: 51, aw: AW, q: ENS_Q, uren: ENS_UREN, schaal: 10, tijdzone: "Europe/Brussels",
+    uitleg: "data[cel][dag] = [zon, schaduw]; zon[i][u] = percentiel q[i] over de leden van de WBGT op uur uren[u] (x schaal). Open-Meteo levert uurwaarden; het ensemble heeft een stap van 3 uur.",
     raster: { nx: GRID_E.nx, lon0: GRID_E.lon0, lat0: GRID_E.lat0, dlon: GRID_E.dlon, dlat: GRID_E.dlat },
     cellen: idx, dagen, data: perCel.map((c) => dagen.map((k) => c[k] || null)),
     licentie: "ECMWF-gegevens CC BY 4.0, via Open-Meteo (open-meteo.com, CC BY 4.0)"

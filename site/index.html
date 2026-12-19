@@ -1,6 +1,6 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 
-<title>Hitte op het werk (v1.27)</title>
+<title>Hitte op het werk (v1.28)</title>
 <script>
 var LANG=(function(){ var l=null;
   try{ l=localStorage.getItem("hitte-lang"); }catch(e){}
@@ -8,7 +8,7 @@ var LANG=(function(){ var l=null;
   if(l!=="nl" && l!=="fr"){ l=String(navigator.language||"").toLowerCase().indexOf("fr")===0 ? "fr" : "nl"; }
   return l; })();
 document.documentElement.lang=LANG;
-if(LANG==="fr") document.title="Chaleur au travail (v1.27)";
+if(LANG==="fr") document.title="Chaleur au travail (v1.28)";
 /* v1.27: welke uren de uurtabellen tonen */
 var UREN_ALL=true; try{ UREN_ALL=(localStorage.getItem("hitte-uren")!=="kort"); }catch(e){}
 function urenSeg(){
@@ -18,7 +18,7 @@ function urenSeg(){
 
 </script>
 <style>
-/* v1.27: uurtabellen in module 2 en 3 kunnen de hele dag tonen (standaard) of 6 tot 22 u; buiten dat venster wordt een overschrijding gemeld; v1.26: knop "Invoer wissen" bovenaan (twee keer klikken), vermelding in de voettekst aangevuld met Open-Meteo; v1.25: een bewaarde dag die al voorbij is, wordt bij het openen vervangen door vandaag; v1.24: geen live aanvragen zolang het serverbestand nog geladen wordt; knop voor live gegevens verborgen bij een actueel serverbestand; bestanden ook gevonden zonder schuine streep in het adres; v1.23: leest wbgt_ensemble.json en de bron uit wbgt_voorspelling.json van de server (geplande taak); v1.22: live gegevens alleen uit ECMWF: uurwaarden per plaats (IFS HRES 9 km, tot dag 7) en een grove kaart van vandaag en morgen; v1.21: live kaart in module 2 (KNMI HARMONIE-AROME via Open-Meteo), automatisch als er geen actueel ALARO-bestand is; v1.20: het vooruitzicht tot 7 dagen staat in module 2 rechts meteen onder de plaatskeuze, boven grafiek en uurtabel; v1.19: module 2 toont een vooruitzicht tot 7 dagen uit het ECMWF-ensemble (51 leden, via Open-Meteo, experimenteel); v1.18: uitleg kledijcorrectie overlapt niet meer met het vakje voor de kap; v1.17: module 1 vraagt lichaamsgewicht, lengte en gewicht van de beschermuitrusting (2,7 % per kg, maximum 21 %); keuzes lichte en zware PBM geschrapt; v1.16: kledijcorrectie (ISO 7243:2017) op de WBGT in module 3; v1.15: ozon, dagvermelding en tijdstip; v1.14: ozon (IRCEL-CELINE) */
+/* v1.28: vooruitzicht tot 7 dagen onder de plaatskaart, met per dag de uren waarin het gekozen percentiel boven elke actiewaarde ligt (bestand "wbgt-ens-2" of live); v1.27: uurtabellen in module 2 en 3 kunnen de hele dag tonen (standaard) of 6 tot 22 u; buiten dat venster wordt een overschrijding gemeld; v1.26: knop "Invoer wissen" bovenaan (twee keer klikken), vermelding in de voettekst aangevuld met Open-Meteo; v1.25: een bewaarde dag die al voorbij is, wordt bij het openen vervangen door vandaag; v1.24: geen live aanvragen zolang het serverbestand nog geladen wordt; knop voor live gegevens verborgen bij een actueel serverbestand; bestanden ook gevonden zonder schuine streep in het adres; v1.23: leest wbgt_ensemble.json en de bron uit wbgt_voorspelling.json van de server (geplande taak); v1.22: live gegevens alleen uit ECMWF: uurwaarden per plaats (IFS HRES 9 km, tot dag 7) en een grove kaart van vandaag en morgen; v1.21: live kaart in module 2 (KNMI HARMONIE-AROME via Open-Meteo), automatisch als er geen actueel ALARO-bestand is; v1.20: het vooruitzicht tot 7 dagen staat in module 2 rechts meteen onder de plaatskeuze, boven grafiek en uurtabel; v1.19: module 2 toont een vooruitzicht tot 7 dagen uit het ECMWF-ensemble (51 leden, via Open-Meteo, experimenteel); v1.18: uitleg kledijcorrectie overlapt niet meer met het vakje voor de kap; v1.17: module 1 vraagt lichaamsgewicht, lengte en gewicht van de beschermuitrusting (2,7 % per kg, maximum 21 %); keuzes lichte en zware PBM geschrapt; v1.16: kledijcorrectie (ISO 7243:2017) op de WBGT in module 3; v1.15: ozon, dagvermelding en tijdstip; v1.14: ozon (IRCEL-CELINE) */
 .o3sub{font-size:13.5px;font-weight:700;color:var(--muted);margin:10px 0 0}
 #o3-card .callout a{color:inherit}
 /* v1.13: taalkeuze NL/FR */
@@ -152,6 +152,8 @@ fieldset.plain legend{font-size:13.5px;font-weight:600;color:var(--muted);margin
 .seg button{border:0;background:var(--surface);color:var(--ink);padding:8px 14px;font-weight:600;min-height:40px;border-right:1.5px solid var(--line)}
 .seg button:last-child{border-right:0}
 .seg button[aria-pressed="true"]{background:var(--head);color:var(--head-ink)}
+.linkb{background:none;border:0;padding:0;color:var(--accent);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;white-space:nowrap}
+.linkb:hover{text-decoration:underline}
 .seg-uren button{padding:5px 11px;min-height:30px;font-size:13px}
 details.card > summary{cursor:pointer;list-style:none}
 details.card > summary::-webkit-details-marker{display:none}
@@ -433,13 +435,13 @@ footer p{max-width:110ch;margin:6px 0}
         <input type="text" id="m2-place" list="m2-list" autocomplete="off" placeholder="bv. Diest of Schaffen">
         <datalist id="m2-list"></datalist>
       </section>
-      <section class="card" id="ens-card" aria-labelledby="h-ens">
-        <div class="ctlrow" style="justify-content:space-between;align-items:center"><h3 id="h-ens" style="margin:0">Vooruitzicht tot 7 dagen (experimenteel)</h3><button class="btn" id="ens-refresh" type="button">Vernieuwen</button></div>
-        <div id="ens-box" style="margin-top:10px"><p class="hint" style="margin:0">Kies een plaats om de ensemblevoorspelling van het ECMWF op te halen.</p></div>
-      </section>
       <section class="card" id="m2-loc-card">
         <div id="m2-loc"></div>
         <div style="margin-top:12px"><button class="btn primary" id="m2-to-m3" type="button">Gebruik in de beoordeling</button></div>
+      </section>
+      <section class="card" id="ens-card" aria-labelledby="h-ens">
+        <div class="ctlrow" style="justify-content:space-between;align-items:center"><h3 id="h-ens" style="margin:0">Vooruitzicht tot 7 dagen (experimenteel)</h3><button class="btn" id="ens-refresh" type="button">Vernieuwen</button></div>
+        <div id="ens-box" style="margin-top:10px"><p class="hint" style="margin:0">Kies een plaats om de ensemblevoorspelling van het ECMWF op te halen.</p></div>
       </section>
       <section class="card" id="o3-card" aria-labelledby="h-o3">
         <div class="ctlrow" style="justify-content:space-between;align-items:center"><h3 id="h-o3" style="margin:0">Ozon op deze plaats</h3><button class="btn" id="o3-refresh" type="button">Vernieuwen</button></div>
@@ -649,7 +651,7 @@ footer p{max-width:110ch;margin:6px 0}
 
 <footer>
   <div class="wrap">
-    <p>Werkinstrument dossier D306, FOD WASO, versie 1.27, december 2026. Geen officiële interpretatie van de Codex; de tool vervangt het oordeel van de preventieadviseur niet. Uw invoer blijft alleen in deze browser en wordt niet doorgestuurd; met "Invoer wissen" bovenaan maakt u alles leeg. Alleen de coördinaten van een gekozen plaats gaan naar IRCEL-CELINE voor de ozonwaarden en, wanneer de tool de voorspelling zelf live ophaalt, naar Open-Meteo. <b>Bronnen en interpretaties</b><button type="button" class="ib" aria-expanded="false" aria-controls="ib-bron" title="Meer uitleg" aria-label="Meer uitleg: bronnen en interpretaties">i</button></p>
+    <p>Werkinstrument dossier D306, FOD WASO, versie 1.28, december 2026. Geen officiële interpretatie van de Codex; de tool vervangt het oordeel van de preventieadviseur niet. Uw invoer blijft alleen in deze browser en wordt niet doorgestuurd; met "Invoer wissen" bovenaan maakt u alles leeg. Alleen de coördinaten van een gekozen plaats gaan naar IRCEL-CELINE voor de ozonwaarden en, wanneer de tool de voorspelling zelf live ophaalt, naar Open-Meteo. <b>Bronnen en interpretaties</b><button type="button" class="ib" aria-expanded="false" aria-controls="ib-bron" title="Meer uitleg" aria-label="Meer uitleg: bronnen en interpretaties">i</button></p>
     <div class="ibody" id="ib-bron" hidden>
     <p><b>Werkbelasting.</b> Klassen: Codex boek V, titel 1, art. V.1-1, § 1, 5°. Tijdsbasis van één representatief uur en de regel "bij twijfel de zwaardere klasse": ISO 7243:1989, § 5.2 en § 7; ISO 7243:2017, § 9.2 en § 9.3. Metabolisme: NBN EN ISO 8996:2021, met de onzekerheid per niveau (tabel 1), de waarden per lichaamsdeel, houding en activiteit (bijlage B, tabellen B.2 tot B.4), de formules voor trappen en ladders (B.2.3), de hartslagmethode (bijlage C, naar Malchaire, d'Ambrosio Alfano en Palella, Industrial Health 2017) en de warmtecorrectie (bijlage E). Stappen, trappen en ladders: de hoogste waarde van de formules van B.2.3 (hoogste vorm, voor stappen en trappen plus het rustmetabolisme van B.2.2, 108 W bij 1,8 m²) en van SOBANE (FOD 2012, hulpfiche 11, tabellen 6 en 7), en bij een last vanaf 15 kg ook van Pandolf, Givoni en Goldman (J Appl Physiol 1977). Klassewaarden voor screening: ISO 7243:2017, tabel E.1. Grenzen voor de hartslag: ISO 9886:2004, bijlage C. Lichaamsoppervlak: DuBois; vetvrije massa: Janmahasatian et al. 2005. Werkwijze: INRS ED 6532 (2024), § 3.2.1. Belgische referentie: FOD WASO, Reeks SOBANE-strategie, Thermische omgevingsfactoren (2012), fiche 11 (onzekerheid per niveau, tabel 1; Simonson-effect, D); de waarden van de brochure volgen ISO 8996:2004.</p>
     <p><b>WBGT.</b> WBGT buiten volgens Liljegren et al. (J Occup Environ Hyg 2008), omzetting van de C-code van Argonne ("This product includes software produced by UChicago Argonne, LLC under Contract No. DE-AC02-06CH11357 with the Department of Energy"). Weerdata: KMI, open data ALARO. Live gegevens: ECMWF IFS HRES (9 km; © ECMWF, CC BY 4.0) via Open-Meteo (CC BY 4.0): uurwaarden per plaats tot dag 7 en een grove kaart van vandaag en morgen. Vooruitzicht tot 7 dagen (experimenteel): ECMWF IFS-ensemble 0,25° (© ECMWF, CC BY 4.0) via Open-Meteo (CC BY 4.0). De voorspelde WBGT geldt als berekening in de zin van art. V.1-3, § 2, derde lid, volgens de methode die de FOD Werkgelegenheid op zijn website publiceert (vierde lid); het prototype is niet gevalideerd tegen gemeten WBGT. Binnen: Bernard en Pourmoghani (Appl Occup Environ Hyg 1999, vgl. 1 en 2, met de constanten van Bernard en Cross op basis van Romero-Blanco 1971, ook voor stilstaande lucht); psychrometrische natteboltemperatuur volgens McPherson, zoals in Lemke en Kjellstrom (Industrial Health 2012). Getoetst aan FOD WASO, Reeks SOBANE-strategie, Thermische omgevingsfactoren (2012), fiche 21, en aan de WBGT-berekeningstabellen op de website van de FOD (Charbonneau, CSST, 1995, herzien 2002). Grenzen en gemeenten: Statbel; deelgemeenten: postcodes van bpost met coördinaten van OpenStreetMap (© OpenStreetMap-bijdragers, via jief/zipcode-belgium).</p>
@@ -816,13 +818,13 @@ footer p{max-width:110ch;margin:6px 0}
         <input type="text" id="m2-place" list="m2-list" autocomplete="off" placeholder="par exemple Namur ou Jambes">
         <datalist id="m2-list"></datalist>
       </section>
-      <section class="card" id="ens-card" aria-labelledby="h-ens">
-        <div class="ctlrow" style="justify-content:space-between;align-items:center"><h3 id="h-ens" style="margin:0">Prévision à 7 jours (expérimental)</h3><button class="btn" id="ens-refresh" type="button">Actualiser</button></div>
-        <div id="ens-box" style="margin-top:10px"><p class="hint" style="margin:0">Choisissez un lieu pour obtenir la prévision d’ensemble de l’ECMWF.</p></div>
-      </section>
       <section class="card" id="m2-loc-card">
         <div id="m2-loc"></div>
         <div style="margin-top:12px"><button class="btn primary" id="m2-to-m3" type="button">Utiliser dans l’évaluation</button></div>
+      </section>
+      <section class="card" id="ens-card" aria-labelledby="h-ens">
+        <div class="ctlrow" style="justify-content:space-between;align-items:center"><h3 id="h-ens" style="margin:0">Prévision à 7 jours (expérimental)</h3><button class="btn" id="ens-refresh" type="button">Actualiser</button></div>
+        <div id="ens-box" style="margin-top:10px"><p class="hint" style="margin:0">Choisissez un lieu pour obtenir la prévision d’ensemble de l’ECMWF.</p></div>
       </section>
       <section class="card" id="o3-card" aria-labelledby="h-o3">
         <div class="ctlrow" style="justify-content:space-between;align-items:center"><h3 id="h-o3" style="margin:0">Ozone à cet endroit</h3><button class="btn" id="o3-refresh" type="button">Actualiser</button></div>
@@ -1032,7 +1034,7 @@ footer p{max-width:110ch;margin:6px 0}
 
 <footer>
   <div class="wrap">
-    <p>Outil de travail dossier D306, SPF Emploi, version 1.27, décembre 2026. Pas une interprétation officielle du Code ; l’outil ne remplace pas le jugement du conseiller en prévention. Vos données restent uniquement dans ce navigateur et ne sont pas transmises ; le bouton « Effacer les données » en haut vide tout. Seules les coordonnées d’un lieu choisi sont envoyées à IRCEL-CELINE pour les valeurs d’ozone et, lorsque l’outil obtient lui-même la prévision en direct, à Open-Meteo. <b>Sources et interprétations</b><button type="button" class="ib" aria-expanded="false" aria-controls="ib-bron" title="Plus d’explications" aria-label="Plus d’explications : sources et interprétations">i</button></p>
+    <p>Outil de travail dossier D306, SPF Emploi, version 1.28, décembre 2026. Pas une interprétation officielle du Code ; l’outil ne remplace pas le jugement du conseiller en prévention. Vos données restent uniquement dans ce navigateur et ne sont pas transmises ; le bouton « Effacer les données » en haut vide tout. Seules les coordonnées d’un lieu choisi sont envoyées à IRCEL-CELINE pour les valeurs d’ozone et, lorsque l’outil obtient lui-même la prévision en direct, à Open-Meteo. <b>Sources et interprétations</b><button type="button" class="ib" aria-expanded="false" aria-controls="ib-bron" title="Plus d’explications" aria-label="Plus d’explications : sources et interprétations">i</button></p>
     <div class="ibody" id="ib-bron" hidden>
     <p><b>Charge de travail.</b> Classes : Code, livre V, titre 1er, art. V.1-1, § 1er, 5°. Base de temps d’une heure représentative et règle « en cas de doute, la classe la plus lourde » : ISO 7243:1989, § 5.2 et § 7 ; ISO 7243:2017, § 9.2 et § 9.3. Métabolisme : NBN EN ISO 8996:2021, avec l’incertitude par niveau (tableau 1), les valeurs par partie du corps, posture et activité (annexe B, tableaux B.2 à B.4), les formules pour les escaliers et les échelles (B.2.3), la méthode de la fréquence cardiaque (annexe C, d’après Malchaire, d’Ambrosio Alfano et Palella, Industrial Health 2017) et la correction thermique (annexe E). Marche, escaliers et échelles : la valeur la plus élevée des formules de B.2.3 (forme la plus élevée, pour la marche et les escaliers augmentée du métabolisme de repos de B.2.2, 108 W pour 1,8 m²) et de SOBANE (SPF Emploi 2012, fiche d’aide 11, tableaux 6 et 7), et pour une charge de 15 kg ou plus aussi de Pandolf, Givoni et Goldman (J Appl Physiol 1977). Valeurs de classe pour le dépistage : ISO 7243:2017, tableau E.1. Limites pour la fréquence cardiaque : ISO 9886:2004, annexe C. Surface corporelle : DuBois ; masse maigre : Janmahasatian et al. 2005. Méthode de travail : INRS ED 6532 (2024), § 3.2.1. Référence belge : SPF Emploi, Série Stratégie SOBANE, Ambiances thermiques de travail (2012), fiche 11 (incertitude par niveau, tableau 1 ; effet Simonson, D) ; les valeurs de la brochure suivent l’ISO 8996:2004.</p>
     <p><b>WBGT.</b> WBGT à l’extérieur selon Liljegren et al. (J Occup Environ Hyg 2008), transposition du code C d’Argonne (« This product includes software produced by UChicago Argonne, LLC under Contract No. DE-AC02-06CH11357 with the Department of Energy »). Données météorologiques : IRM, données ouvertes ALARO. Données en direct : ECMWF IFS HRES (9 km ; © ECMWF, CC BY 4.0) via Open-Meteo (CC BY 4.0) : valeurs horaires par lieu jusqu’au jour 7 et une carte grossière d’aujourd’hui et de demain. Prévision à 7 jours (expérimentale) : ensemble IFS de l’ECMWF à 0,25° (© ECMWF, CC BY 4.0) via Open-Meteo (CC BY 4.0). Le WBGT prévu vaut calcul au sens de l’art. V.1-3, § 2, alinéa 3, selon la méthode que le SPF Emploi publie sur son site web (alinéa 4) ; le prototype n’est pas validé par rapport au WBGT mesuré. À l’intérieur : Bernard et Pourmoghani (Appl Occup Environ Hyg 1999, éq. 1 et 2, avec les constantes de Bernard et Cross sur la base de Romero-Blanco 1971, aussi pour l’air immobile) ; température humide psychrométrique selon McPherson, comme dans Lemke et Kjellstrom (Industrial Health 2012). Vérifié par rapport à SPF Emploi, Série Stratégie SOBANE, Ambiances thermiques de travail (2012), fiche 21, et aux tableaux de calcul du WBGT sur le site web du SPF Emploi (Charbonneau, CSST, 1995, révisés en 2002). Limites et communes : Statbel ; sections de communes : codes postaux de bpost avec coordonnées d’OpenStreetMap (© contributeurs OpenStreetMap, via jief/zipcode-belgium).</p>
@@ -1917,7 +1919,7 @@ function m2render(){
   var el=document.getElementById("m2-loc");
   if(!M2.sel){ el.innerHTML=(LANG==="fr"?"<p class=\"hint\" style=\"margin:0\">Choisissez une commune ou une section de commune, ou cliquez sur la carte.</p>":'<p class="hint" style="margin:0">Kies een gemeente of deelgemeente, of klik op de kaart.</p>'); }
   else {
-    var h='<h3>'+esc(M2.sel.clicked?(LANG==="fr"?"À proximité de ":"Nabij ")+M2.sel.label:M2.sel.label)+'</h3>';
+    var h='<div class="ctlrow" style="justify-content:space-between;align-items:baseline;gap:8px"><h3 style="margin:0">'+esc(M2.sel.clicked?(LANG==="fr"?"À proximité de ":"Nabij ")+M2.sel.label:M2.sel.label)+'</h3><button type="button" class="linkb" data-naar="ens-card">'+(LANG==="fr"?"Perspectives à 7 jours ↓":"Vooruitzicht tot 7 dagen ↓")+'</button></div>';
     if(!FC){ el.innerHTML=h+(LANG==="fr"?"<p class=\"hint\" style=\"margin:0\">Chargez une prévision pour voir l’évolution horaire.</p>":'<p class="hint" style="margin:0">Laad een voorspelling om het uurverloop te zien.</p>'); }
     else {
       var c=cellAt(M2.sel.lon,M2.sel.lat);
@@ -3171,13 +3173,101 @@ ensLoad=function(sel, force){
   function done(){ ENSFILE_CHECKED=true; ENS.at=0; ENS.key=null; ensSync(false); }
   try{
     fetch(siteURL("wbgt_ensemble.json"),{cache:"no-store"}).then(function(r){ return r.ok ? r.json() : null; })
-      .then(function(j){ if(j && j.formaat==="wbgt-ens-1" && Array.isArray(j.data) && Array.isArray(j.dagen)) ENSFILE=j; }, function(){})
+      .then(function(j){ if(j && (j.formaat==="wbgt-ens-1" || j.formaat==="wbgt-ens-2") && Array.isArray(j.data) && Array.isArray(j.dagen)) ENSFILE=j; }, function(){})
       .then(done, done);
   }catch(e){ done(); }
 })();
 // ================= einde v1.23 =================
 
 
+
+// ================= v1.28: vooruitzicht per uur =================
+// Per uur de percentielen over de leden (50, 60, 75, 90), uit het bestand "wbgt-ens-2" of live berekend.
+// Per dag het venster waarin het gekozen percentiel boven elke actiewaarde ligt; een periode h tot h+1 telt als de
+// hoogste van de twee uurwaarden erboven ligt, zoals in module 3. Uren bij benadering: het ensemble heeft een stap van 3 uur.
+var ENS_Q2=[50,60,75,90], ENS_UREN2=[6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22];
+if([50,60,75,90].indexOf(ENS.q)<0) ENS.q=60;
+function ensUurVanRij(rij, schaal){ return rij.map(function(v){ return (v==null)?NaN:v/schaal; }); }
+var ensFromFileOud=ensFromFile;
+ensFromFile=function(sel){
+  if(!ENSFILE || ENSFILE.formaat!=="wbgt-ens-2") return ensFromFileOud(sel);
+  var g=ENSFILE.raster, best=-1, bd=1e9, K=Math.cos(sel.lat*Math.PI/180);
+  ENSFILE.cellen.forEach(function(idx,i){ var row=Math.floor(idx/g.nx), col=idx%g.nx, lon=g.lon0+(col+0.5)*g.dlon, lat=g.lat0-(row+0.5)*g.dlat, d=Math.pow((lon-sel.lon)*K,2)+Math.pow(lat-sel.lat,2); if(d<bd){ bd=d; best=i; } });
+  if(best<0 || !ENSFILE.data[best]) return null;
+  var sc=ENSFILE.schaal||10, Q=ENSFILE.q||ENS_Q2, days=[];
+  ENSFILE.dagen.forEach(function(k,di){ var c=ENSFILE.data[best][di]; if(!c) return;
+    var zon={}, sch={}; Q.forEach(function(q,qi){ zon[q]=ensUurVanRij(c[0][qi],sc); sch[q]=ensUurVanRij(c[1][qi],sc); });
+    days.push({day:k, zon:zon, schaduw:sch}); });
+  return days.length ? {kind:"uur", members:ENSFILE.leden||51, uren:ENSFILE.uren||ENS_UREN2, q:Q, days:days, elev:null} : null;
+};
+// live: dezelfde berekening als op de server
+ensCompute=function(j, lat, lon, dayKey, hour){
+  var H=j && j.hourly; if(!H || !H.time) throw new Error("format");
+  var sfx=Object.keys(H).filter(function(k){ return k.indexOf("temperature_2m")===0; }).map(function(k){ return k.slice(14); });
+  var T=H.time.map(function(s){ return Date.parse(s+"Z"); }), per={}, u0=ENS_UREN2[0], u1=ENS_UREN2[ENS_UREN2.length-1];
+  sfx.forEach(function(s){
+    var ta=H["temperature_2m"+s], rh=H["relative_humidity_2m"+s], v=H["wind_speed_10m"+s], sw=H["shortwave_radiation"+s], p=H["surface_pressure"+s];
+    if(!ta || !rh || !v || !sw || !p) return;
+    for(var i=0;i<T.length;i++){
+      var d=new Date(T[i]), hr=hour(d); if(hr<u0 || hr>u1) continue;
+      if([ta[i],rh[i],v[i],sw[i],p[i]].some(function(x){ return x==null || !isFinite(x); })) continue;
+      var q={date:new Date(T[i]-1800000), lat:lat, lon:lon, taC:ta[i], rhPct:Math.min(100,Math.max(1,rh[i])), pHpa:p[i], v:v[i], z:10, S:Math.max(0,sw[i])};
+      var wz=WBGT.calc(q).wbgt, ws=WBGT.calc(Object.assign({}, q, {S:0})).wbgt;
+      if(!isFinite(wz) || !isFinite(ws)) continue;
+      var k=dayKey(d), D=per[k]||(per[k]={}), U=D[hr]||(D[hr]=[[],[]]); U[0].push(wz); U[1].push(ws);
+    }
+  });
+  var days=[];
+  Object.keys(per).sort().forEach(function(k){
+    var D=per[k], zon={}, sch={}, n=0;
+    ENS_Q2.forEach(function(q){ zon[q]=[]; sch[q]=[]; });
+    ENS_UREN2.forEach(function(u){ var U=D[u], ok=U && U[0].length>=10; if(ok) n++;
+      var zs=ok?U[0].slice().sort(function(a,b){return a-b;}):null, ss=ok?U[1].slice().sort(function(a,b){return a-b;}):null;
+      ENS_Q2.forEach(function(q){ zon[q].push(ok?Math.round(ensQ(zs,q/100)*10)/10:NaN); sch[q].push(ok?Math.round(ensQ(ss,q/100)*10)/10:NaN); }); });
+    if(n>=6) days.push({day:k, zon:zon, schaduw:sch});
+  });
+  return {kind:"uur", members:sfx.length, uren:ENS_UREN2, q:ENS_Q2, days:days, elev:j.elevation};
+};
+function ensVensters(vals, uren, aw){ // perioden h tot h+1 waarin max(v_h, v_h+1) > aw, samengevoegd
+  var r=[], cur=null;
+  for(var i=0;i+1<uren.length;i++){
+    var a=vals[i], b=vals[i+1], m=Math.max(isFinite(a)?a:-99, isFinite(b)?b:-99), on=(isFinite(a)||isFinite(b)) && m>aw;
+    if(on){ if(cur && cur[1]===uren[i]) cur[1]=uren[i+1]; else { cur=[uren[i],uren[i+1]]; r.push(cur); } }
+  }
+  return r;
+}
+var ensDrawOud=ensDraw;
+ensDraw=function(sel, loading){
+  if(loading || ENS.err || !ENS.data || ENS.data.kind!=="uur") return ensDrawOud(sel, loading);
+  var el=document.getElementById("ens-box"); if(!el) return;
+  var FR=(LANG==="fr"), R=ENS.data;
+  var exp=(M2.exp==="zon")?"zon":"schaduw", q=ENS.q, now=Date.now(), today=fDate.format(new Date(now)), d2=fDate.format(new Date(now+2*86400000)), early=false, nm=R.members;
+  var opts=R.q.map(function(v){ return '<option value="'+v+'"'+(v===q?' selected':'')+'>p'+v+'</option>'; }).join("");
+  var h='<div class="ctlrow" style="justify-content:space-between;align-items:center;margin:0 0 6px"><div class="o3sub" style="margin:0">'+(exp==="zon"?(FR?"Au soleil":"In de zon"):(FR?"À l’ombre":"In de schaduw"))+'</div><label class="hint" style="margin:0">'+(FR?"Percentile ":"Percentiel ")+'<select id="ens-q" style="width:auto;display:inline-block;margin:0 0 0 6px;padding:2px 6px">'+opts+'</select></label></div>';
+  h+='<div class="tblwrap"><table class="tbl" style="font-size:13px"><thead><tr><th></th><th class="r" style="white-space:normal">WBGT max.</th><th colspan="4" style="white-space:normal">'+(FR?"Heures au-dessus de la valeur d’action":"Uren boven de actiewaarde")+'</th></tr>';
+  h+='<tr><th>'+(FR?"Jour":"Dag")+'</th><th class="r">p'+q+'</th>'+ENS_AW.map(function(w){ return '<th>'+w+' °C</th>'; }).join("")+'</tr></thead><tbody>';
+  R.days.forEach(function(D){
+    if(D.day<today) return;
+    var vals=D[exp][q]; if(!vals) return;
+    var m=(D.day<=d2); if(m) early=true;
+    var mx=null; vals.forEach(function(v){ if(isFinite(v) && (mx==null || v>mx)) mx=v; });
+    h+='<tr'+(m?' style="color:var(--muted)"':'')+'><td>'+esc(fO3Day.format(new Date(D.day+"T12:00:00Z")))+(m?"*":"")+'</td><td class="r">'+(mx==null?"–":fmt(mx,1))+'</td>';
+    h+=ENS_AW.map(function(w){ var v=ensVensters(vals, R.uren, w);
+      var t=v.length ? v.map(function(p){ return p[0]+'–'+p[1]; }).join(", ")+(FR?" h":" u") : "–";
+      return '<td style="white-space:nowrap'+(v.length && !m?';background:color-mix(in srgb,var(--c3) 28%,transparent)':'')+'">'+t+'</td>'; }).join("")+'</tr>';
+  });
+  h+='</tbody></table></div>';
+  h+='<p class="hint" style="margin:8px 0 0">'+(FR
+    ? "Pour chaque jour, les heures (de 6 à 22 h) où le p"+q+" des "+nm+" membres dépasse la valeur d’action, c’est-à-dire où plus de "+(100-q)+" % des membres sont au-dessus, en "+(exp==="zon"?"plein soleil":"à l’ombre")+". Une période h à h+1 compte si la plus élevée des deux valeurs horaires est au-dessus, comme au module 3. WBGT max. : la valeur horaire la plus élevée du p"+q+". 29, 26, 22 et 18 : valeurs d’action pour le travail (très) léger, moyen, lourd et très lourd. Heures approximatives : l’ensemble a un pas de 3 heures, Open-Meteo en fait des valeurs horaires."+(early?" * Aujourd’hui à après-demain : les valeurs horaires par lieu plus haut sont plus précises.":"")
+    : "Per dag de uren (van 6 tot 22 u) waarin het p"+q+" van de "+nm+" leden boven de actiewaarde ligt, dus waarin meer dan "+(100-q)+" % van de leden erboven zit, "+(exp==="zon"?"in de zon":"in de schaduw")+". Een periode h tot h+1 telt als de hoogste van de twee uurwaarden erboven ligt, zoals in module 3. WBGT max.: de hoogste uurwaarde van het p"+q+". 29, 26, 22 en 18: actiewaarden voor (zeer) licht, halfzwaar, zwaar en zeer zwaar werk. Uren bij benadering: het ensemble heeft een stap van 3 uur, Open-Meteo maakt er uurwaarden van."+(early?" * Vandaag tot overmorgen: de uurwaarden per plaats hierboven zijn nauwkeuriger.":""))+'</p>';
+  h+='<div class="callout note"><p>'+(FR
+    ? "<b>Expérimental.</b> Sortie brute de l’ensemble, ni calibrée ni vérifiée par rapport à des mesures : un percentile est une part de membres, pas une probabilité fiable. La maille d’environ 25 km ne voit ni l’îlot de chaleur urbain, ni le soleil ou l’ombre sur le lieu de travail, ni le vent local ; les pics y sont en général un peu plus bas qu’avec la maille de 9 km. À utiliser pour planifier, non comme calcul au sens de l’art. V.1-3, § 2, alinéa 3."
+    : "<b>Experimenteel.</b> Ruwe ensemble-uitvoer, nog niet gekalibreerd of getoetst aan metingen: een percentiel is een aandeel van leden, geen betrouwbare kans. Het rooster van ongeveer 25 km ziet geen stedelijk hitte-eiland, geen zon of schaduw op de werkplek en geen lokale wind; de pieken liggen er meestal iets lager dan op het rooster van 9 km. Gebruik dit om vooruit te plannen, niet als berekening in de zin van art. V.1-3, § 2, derde lid.")+'</p></div>';
+  var run=ENS.run?(FR?", run du ":", run van ")+esc(fStamp.format(ENS.run)):"";
+  h+='<p class="hint" style="margin:10px 0 0">'+(FR?"Source : ensemble IFS de l’ECMWF (0,25°, "+nm+" membres"+run+"), © ECMWF, CC BY 4.0, via Open-Meteo (CC BY 4.0).":"Bron: ECMWF IFS-ensemble (0,25°, "+nm+" leden"+run+"), © ECMWF, CC BY 4.0, via Open-Meteo (CC BY 4.0).")+'</p>';
+  el.innerHTML=h;
+};
+// ================= einde v1.28 =================
 function PHS_REFRESH(){ m3update(); }
 // v1.27: opnieuw tekenen na een andere keuze van de getoonde uren
 window.__urenRender=function(){ try{ m2render(); }catch(e){} try{ m3update(); }catch(e){} };
@@ -3198,6 +3288,7 @@ function urenKies(e){
   if(window.__urenRender) window.__urenRender();
 }
 document.addEventListener("mousedown", urenKies, true);
+document.addEventListener("click", function(e){ var b=e.target && e.target.closest ? e.target.closest("[data-naar]") : null; if(!b) return; var t=document.getElementById(b.getAttribute("data-naar")); if(t) t.scrollIntoView({behavior:"smooth", block:"start"}); });
 document.addEventListener("click", urenKies, true);
 </script>
 <script>
