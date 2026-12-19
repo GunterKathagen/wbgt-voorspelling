@@ -1,6 +1,6 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 
-<title>Hitte op het werk (v1.25)</title>
+<title>Hitte op het werk (v1.26)</title>
 <script>
 var LANG=(function(){ var l=null;
   try{ l=localStorage.getItem("hitte-lang"); }catch(e){}
@@ -8,14 +8,17 @@ var LANG=(function(){ var l=null;
   if(l!=="nl" && l!=="fr"){ l=String(navigator.language||"").toLowerCase().indexOf("fr")===0 ? "fr" : "nl"; }
   return l; })();
 document.documentElement.lang=LANG;
-if(LANG==="fr") document.title="Chaleur au travail (v1.25)";
+if(LANG==="fr") document.title="Chaleur au travail (v1.26)";
 </script>
 <style>
-/* v1.25: een bewaarde dag die al voorbij is, wordt bij het openen vervangen door vandaag; v1.24: geen live aanvragen zolang het serverbestand nog geladen wordt; knop voor live gegevens verborgen bij een actueel serverbestand; bestanden ook gevonden zonder schuine streep in het adres; v1.23: leest wbgt_ensemble.json en de bron uit wbgt_voorspelling.json van de server (geplande taak); v1.22: live gegevens alleen uit ECMWF: uurwaarden per plaats (IFS HRES 9 km, tot dag 7) en een grove kaart van vandaag en morgen; v1.21: live kaart in module 2 (KNMI HARMONIE-AROME via Open-Meteo), automatisch als er geen actueel ALARO-bestand is; v1.20: het vooruitzicht tot 7 dagen staat in module 2 rechts meteen onder de plaatskeuze, boven grafiek en uurtabel; v1.19: module 2 toont een vooruitzicht tot 7 dagen uit het ECMWF-ensemble (51 leden, via Open-Meteo, experimenteel); v1.18: uitleg kledijcorrectie overlapt niet meer met het vakje voor de kap; v1.17: module 1 vraagt lichaamsgewicht, lengte en gewicht van de beschermuitrusting (2,7 % per kg, maximum 21 %); keuzes lichte en zware PBM geschrapt; v1.16: kledijcorrectie (ISO 7243:2017) op de WBGT in module 3; v1.15: ozon, dagvermelding en tijdstip; v1.14: ozon (IRCEL-CELINE) */
+/* v1.26: knop "Invoer wissen" bovenaan (twee keer klikken), vermelding in de voettekst aangevuld met Open-Meteo; v1.25: een bewaarde dag die al voorbij is, wordt bij het openen vervangen door vandaag; v1.24: geen live aanvragen zolang het serverbestand nog geladen wordt; knop voor live gegevens verborgen bij een actueel serverbestand; bestanden ook gevonden zonder schuine streep in het adres; v1.23: leest wbgt_ensemble.json en de bron uit wbgt_voorspelling.json van de server (geplande taak); v1.22: live gegevens alleen uit ECMWF: uurwaarden per plaats (IFS HRES 9 km, tot dag 7) en een grove kaart van vandaag en morgen; v1.21: live kaart in module 2 (KNMI HARMONIE-AROME via Open-Meteo), automatisch als er geen actueel ALARO-bestand is; v1.20: het vooruitzicht tot 7 dagen staat in module 2 rechts meteen onder de plaatskeuze, boven grafiek en uurtabel; v1.19: module 2 toont een vooruitzicht tot 7 dagen uit het ECMWF-ensemble (51 leden, via Open-Meteo, experimenteel); v1.18: uitleg kledijcorrectie overlapt niet meer met het vakje voor de kap; v1.17: module 1 vraagt lichaamsgewicht, lengte en gewicht van de beschermuitrusting (2,7 % per kg, maximum 21 %); keuzes lichte en zware PBM geschrapt; v1.16: kledijcorrectie (ISO 7243:2017) op de WBGT in module 3; v1.15: ozon, dagvermelding en tijdstip; v1.14: ozon (IRCEL-CELINE) */
 .o3sub{font-size:13.5px;font-weight:700;color:var(--muted);margin:10px 0 0}
 #o3-card .callout a{color:inherit}
 /* v1.13: taalkeuze NL/FR */
 header.top .toprow{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.wis{flex:none;margin-left:auto;margin-top:-4px;background:transparent;color:var(--head-ink);border:1px solid var(--head-muted);border-radius:999px;font-family:inherit;font-size:12.5px;font-weight:700;padding:6px 12px;cursor:pointer;line-height:1}
+.wis:hover{border-color:var(--head-ink)}
+.wis.arm{background:#C0392B;border-color:#C0392B;color:#fff}
 .langsw{display:inline-flex;flex:none;border:1px solid var(--head-muted);border-radius:999px;overflow:hidden;margin-top:-4px}
 .langsw button{background:transparent;color:var(--head-ink);border:0;margin:0;font-family:inherit;font-size:12.5px;font-weight:700;letter-spacing:.08em;padding:6px 11px;cursor:pointer;line-height:1}
 .langsw button[aria-pressed="true"]{background:var(--head-ink);color:var(--head)}
@@ -272,7 +275,7 @@ footer p{max-width:110ch;margin:6px 0}
 
 <header class="top">
   <div class="wrap">
-    <div class="toprow"><div class="eyebrow">Codex welzijn op het werk · boek V, titel 1, thermische omgevingsfactoren</div><div class="langsw" role="group" aria-label="Taal / Langue"><button type="button" data-lang="nl" lang="nl" aria-pressed="true" title="Nederlands">NL</button><button type="button" data-lang="fr" lang="fr" aria-pressed="false" title="Français">FR</button></div></div>
+    <div class="toprow"><div class="eyebrow">Codex welzijn op het werk · boek V, titel 1, thermische omgevingsfactoren</div><button type="button" class="wis" data-wis data-t1="Invoer wissen" data-t2="Bevestig: alles wissen" title="Wist alles wat u in modules 1 tot 3 invulde, in deze browser">Invoer wissen</button><div class="langsw" role="group" aria-label="Taal / Langue"><button type="button" data-lang="nl" lang="nl" aria-pressed="true" title="Nederlands">NL</button><button type="button" data-lang="fr" lang="fr" aria-pressed="false" title="Français">FR</button></div></div>
     <h1>Hitte op het werk</h1>
     <p class="lead">Drie modules die los of samen werken: de werkbelasting van een werkpost, de WBGT per uur op een plaats, en de beoordeling die beide samenbrengt en zegt wat de werkgever moet doen.</p>
     <nav class="tabs" role="tablist" aria-label="Modules">
@@ -638,7 +641,7 @@ footer p{max-width:110ch;margin:6px 0}
 
 <footer>
   <div class="wrap">
-    <p>Werkinstrument dossier D306, FOD WASO, versie 1.25, december 2026. Geen officiële interpretatie van de Codex; de tool vervangt het oordeel van de preventieadviseur niet. Uw invoer blijft in deze browser; alleen de coördinaten van een gekozen plaats gaan naar IRCEL-CELINE om de ozonwaarden op te vragen. <b>Bronnen en interpretaties</b><button type="button" class="ib" aria-expanded="false" aria-controls="ib-bron" title="Meer uitleg" aria-label="Meer uitleg: bronnen en interpretaties">i</button></p>
+    <p>Werkinstrument dossier D306, FOD WASO, versie 1.26, december 2026. Geen officiële interpretatie van de Codex; de tool vervangt het oordeel van de preventieadviseur niet. Uw invoer blijft alleen in deze browser en wordt niet doorgestuurd; met "Invoer wissen" bovenaan maakt u alles leeg. Alleen de coördinaten van een gekozen plaats gaan naar IRCEL-CELINE voor de ozonwaarden en, wanneer de tool de voorspelling zelf live ophaalt, naar Open-Meteo. <b>Bronnen en interpretaties</b><button type="button" class="ib" aria-expanded="false" aria-controls="ib-bron" title="Meer uitleg" aria-label="Meer uitleg: bronnen en interpretaties">i</button></p>
     <div class="ibody" id="ib-bron" hidden>
     <p><b>Werkbelasting.</b> Klassen: Codex boek V, titel 1, art. V.1-1, § 1, 5°. Tijdsbasis van één representatief uur en de regel "bij twijfel de zwaardere klasse": ISO 7243:1989, § 5.2 en § 7; ISO 7243:2017, § 9.2 en § 9.3. Metabolisme: NBN EN ISO 8996:2021, met de onzekerheid per niveau (tabel 1), de waarden per lichaamsdeel, houding en activiteit (bijlage B, tabellen B.2 tot B.4), de formules voor trappen en ladders (B.2.3), de hartslagmethode (bijlage C, naar Malchaire, d'Ambrosio Alfano en Palella, Industrial Health 2017) en de warmtecorrectie (bijlage E). Stappen, trappen en ladders: de hoogste waarde van de formules van B.2.3 (hoogste vorm, voor stappen en trappen plus het rustmetabolisme van B.2.2, 108 W bij 1,8 m²) en van SOBANE (FOD 2012, hulpfiche 11, tabellen 6 en 7), en bij een last vanaf 15 kg ook van Pandolf, Givoni en Goldman (J Appl Physiol 1977). Klassewaarden voor screening: ISO 7243:2017, tabel E.1. Grenzen voor de hartslag: ISO 9886:2004, bijlage C. Lichaamsoppervlak: DuBois; vetvrije massa: Janmahasatian et al. 2005. Werkwijze: INRS ED 6532 (2024), § 3.2.1. Belgische referentie: FOD WASO, Reeks SOBANE-strategie, Thermische omgevingsfactoren (2012), fiche 11 (onzekerheid per niveau, tabel 1; Simonson-effect, D); de waarden van de brochure volgen ISO 8996:2004.</p>
     <p><b>WBGT.</b> WBGT buiten volgens Liljegren et al. (J Occup Environ Hyg 2008), omzetting van de C-code van Argonne ("This product includes software produced by UChicago Argonne, LLC under Contract No. DE-AC02-06CH11357 with the Department of Energy"). Weerdata: KMI, open data ALARO. Live gegevens: ECMWF IFS HRES (9 km; © ECMWF, CC BY 4.0) via Open-Meteo (CC BY 4.0): uurwaarden per plaats tot dag 7 en een grove kaart van vandaag en morgen. Vooruitzicht tot 7 dagen (experimenteel): ECMWF IFS-ensemble 0,25° (© ECMWF, CC BY 4.0) via Open-Meteo (CC BY 4.0). De voorspelde WBGT geldt als berekening in de zin van art. V.1-3, § 2, derde lid, volgens de methode die de FOD Werkgelegenheid op zijn website publiceert (vierde lid); het prototype is niet gevalideerd tegen gemeten WBGT. Binnen: Bernard en Pourmoghani (Appl Occup Environ Hyg 1999, vgl. 1 en 2, met de constanten van Bernard en Cross op basis van Romero-Blanco 1971, ook voor stilstaande lucht); psychrometrische natteboltemperatuur volgens McPherson, zoals in Lemke en Kjellstrom (Industrial Health 2012). Getoetst aan FOD WASO, Reeks SOBANE-strategie, Thermische omgevingsfactoren (2012), fiche 21, en aan de WBGT-berekeningstabellen op de website van de FOD (Charbonneau, CSST, 1995, herzien 2002). Grenzen en gemeenten: Statbel; deelgemeenten: postcodes van bpost met coördinaten van OpenStreetMap (© OpenStreetMap-bijdragers, via jief/zipcode-belgium).</p>
@@ -655,7 +658,7 @@ footer p{max-width:110ch;margin:6px 0}
 
 <header class="top">
   <div class="wrap">
-    <div class="toprow"><div class="eyebrow">Code du bien-être au travail · livre V, titre 1er, ambiances thermiques</div><div class="langsw" role="group" aria-label="Langue / Taal"><button type="button" data-lang="nl" lang="nl" aria-pressed="false" title="Nederlands">NL</button><button type="button" data-lang="fr" lang="fr" aria-pressed="true" title="Français">FR</button></div></div>
+    <div class="toprow"><div class="eyebrow">Code du bien-être au travail · livre V, titre 1er, ambiances thermiques</div><button type="button" class="wis" data-wis data-t1="Effacer les données" data-t2="Confirmer : tout effacer" title="Efface tout ce que vous avez saisi dans les modules 1 à 3, dans ce navigateur">Effacer les données</button><div class="langsw" role="group" aria-label="Langue / Taal"><button type="button" data-lang="nl" lang="nl" aria-pressed="false" title="Nederlands">NL</button><button type="button" data-lang="fr" lang="fr" aria-pressed="true" title="Français">FR</button></div></div>
     <h1>Chaleur au travail</h1>
     <p class="lead">Trois modules qui fonctionnent séparément ou ensemble : la charge de travail d’un poste de travail, le WBGT heure par heure en un lieu, et l’évaluation qui réunit les deux et indique ce que l’employeur doit faire.</p>
     <nav class="tabs" role="tablist" aria-label="Modules">
@@ -1021,7 +1024,7 @@ footer p{max-width:110ch;margin:6px 0}
 
 <footer>
   <div class="wrap">
-    <p>Outil de travail dossier D306, SPF Emploi, version 1.25, décembre 2026. Pas une interprétation officielle du Code ; l’outil ne remplace pas le jugement du conseiller en prévention. Vos données restent dans ce navigateur ; seules les coordonnées d’un lieu choisi sont envoyées à IRCEL-CELINE pour obtenir les valeurs d’ozone. <b>Sources et interprétations</b><button type="button" class="ib" aria-expanded="false" aria-controls="ib-bron" title="Plus d’explications" aria-label="Plus d’explications : sources et interprétations">i</button></p>
+    <p>Outil de travail dossier D306, SPF Emploi, version 1.26, décembre 2026. Pas une interprétation officielle du Code ; l’outil ne remplace pas le jugement du conseiller en prévention. Vos données restent uniquement dans ce navigateur et ne sont pas transmises ; le bouton « Effacer les données » en haut vide tout. Seules les coordonnées d’un lieu choisi sont envoyées à IRCEL-CELINE pour les valeurs d’ozone et, lorsque l’outil obtient lui-même la prévision en direct, à Open-Meteo. <b>Sources et interprétations</b><button type="button" class="ib" aria-expanded="false" aria-controls="ib-bron" title="Plus d’explications" aria-label="Plus d’explications : sources et interprétations">i</button></p>
     <div class="ibody" id="ib-bron" hidden>
     <p><b>Charge de travail.</b> Classes : Code, livre V, titre 1er, art. V.1-1, § 1er, 5°. Base de temps d’une heure représentative et règle « en cas de doute, la classe la plus lourde » : ISO 7243:1989, § 5.2 et § 7 ; ISO 7243:2017, § 9.2 et § 9.3. Métabolisme : NBN EN ISO 8996:2021, avec l’incertitude par niveau (tableau 1), les valeurs par partie du corps, posture et activité (annexe B, tableaux B.2 à B.4), les formules pour les escaliers et les échelles (B.2.3), la méthode de la fréquence cardiaque (annexe C, d’après Malchaire, d’Ambrosio Alfano et Palella, Industrial Health 2017) et la correction thermique (annexe E). Marche, escaliers et échelles : la valeur la plus élevée des formules de B.2.3 (forme la plus élevée, pour la marche et les escaliers augmentée du métabolisme de repos de B.2.2, 108 W pour 1,8 m²) et de SOBANE (SPF Emploi 2012, fiche d’aide 11, tableaux 6 et 7), et pour une charge de 15 kg ou plus aussi de Pandolf, Givoni et Goldman (J Appl Physiol 1977). Valeurs de classe pour le dépistage : ISO 7243:2017, tableau E.1. Limites pour la fréquence cardiaque : ISO 9886:2004, annexe C. Surface corporelle : DuBois ; masse maigre : Janmahasatian et al. 2005. Méthode de travail : INRS ED 6532 (2024), § 3.2.1. Référence belge : SPF Emploi, Série Stratégie SOBANE, Ambiances thermiques de travail (2012), fiche 11 (incertitude par niveau, tableau 1 ; effet Simonson, D) ; les valeurs de la brochure suivent l’ISO 8996:2004.</p>
     <p><b>WBGT.</b> WBGT à l’extérieur selon Liljegren et al. (J Occup Environ Hyg 2008), transposition du code C d’Argonne (« This product includes software produced by UChicago Argonne, LLC under Contract No. DE-AC02-06CH11357 with the Department of Energy »). Données météorologiques : IRM, données ouvertes ALARO. Données en direct : ECMWF IFS HRES (9 km ; © ECMWF, CC BY 4.0) via Open-Meteo (CC BY 4.0) : valeurs horaires par lieu jusqu’au jour 7 et une carte grossière d’aujourd’hui et de demain. Prévision à 7 jours (expérimentale) : ensemble IFS de l’ECMWF à 0,25° (© ECMWF, CC BY 4.0) via Open-Meteo (CC BY 4.0). Le WBGT prévu vaut calcul au sens de l’art. V.1-3, § 2, alinéa 3, selon la méthode que le SPF Emploi publie sur son site web (alinéa 4) ; le prototype n’est pas validé par rapport au WBGT mesuré. À l’intérieur : Bernard et Pourmoghani (Appl Occup Environ Hyg 1999, éq. 1 et 2, avec les constantes de Bernard et Cross sur la base de Romero-Blanco 1971, aussi pour l’air immobile) ; température humide psychrométrique selon McPherson, comme dans Lemke et Kjellstrom (Industrial Health 2012). Vérifié par rapport à SPF Emploi, Série Stratégie SOBANE, Ambiances thermiques de travail (2012), fiche 21, et aux tableaux de calcul du WBGT sur le site web du SPF Emploi (Charbonneau, CSST, 1995, révisés en 2002). Limites et communes : Statbel ; sections de communes : codes postaux de bpost avec coordonnées d’OpenStreetMap (© contributeurs OpenStreetMap, via jief/zipcode-belgium).</p>
@@ -3171,4 +3174,28 @@ function PHS_REFRESH(){ m3update(); }
 
 
 
+<script>
+/* v1.26: invoer wissen. Taal, laatst geopende tab en een zelf geladen voorspellingsbestand blijven. */
+(function(){
+  var KEYS=["hitte-m1-v1","hitte-m2-v1","hitte-m3-v1","hitte-phs-v25"];
+  [].forEach.call(document.querySelectorAll("[data-wis]"), function(b){
+    var t=null;
+    b.addEventListener("click", function(ev){
+      ev.stopPropagation();
+      if(!b.classList.contains("arm")){
+        b.classList.add("arm"); b.textContent=b.getAttribute("data-t2");
+        t=setTimeout(function(){ b.classList.remove("arm"); b.textContent=b.getAttribute("data-t1"); }, 4000);
+        return;
+      }
+      clearTimeout(t);
+      KEYS.forEach(function(k){ try{ localStorage.removeItem(k); }catch(e){} });
+      // module 1 start daarna leeg, zoals met "Nieuwe werkpost" (zonder bewaarde invoer toont de tool anders het voorbeeld)
+      try{ localStorage.setItem("hitte-m1-v1", JSON.stringify({tasks:[["h-l",60,"","","staan"]]})); }catch(e){}
+      // tot het herladen mag niets de invoer opnieuw wegschrijven
+      try{ var org=Storage.prototype.setItem; Storage.prototype.setItem=function(k){ if(KEYS.indexOf(k)>=0) return; return org.apply(this, arguments); }; }catch(e){}
+      location.reload();
+    });
+  });
+})();
+</script>
 </body></html>
