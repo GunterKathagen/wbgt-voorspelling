@@ -22,6 +22,8 @@ import WBGT from "./wbgt.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const BELGIE = JSON.parse(fs.readFileSync(path.join(HERE, "belgie.json"), "utf8"));
 const VARS = ["temperature_2m", "relative_humidity_2m", "wind_speed_10m", "shortwave_radiation", "surface_pressure"];
+// voor de uurwaarden ook de gegevens die alleen in het archief komen (blijft onder 10 variabelen: geen extra kost)
+const VARS_H = [...VARS, "dew_point_2m", "direct_radiation", "diffuse_radiation"];
 const AW = [29, 26, 22, 18]; // actiewaarden art. V.1-3, § 2, tweede lid
 const GRID_H = { nx: 33, ny: 27, lon0: 2.5, lat0: 51.55, dlon: 0.12, dlat: 0.08 };    // ongeveer 8,5 op 8,9 km
 const GRID_E = { nx: 17, ny: 9, lon0: 2.375, lat0: 51.625, dlon: 0.25, dlat: 0.25 };  // rooster van het ECMWF-ensemble
@@ -57,9 +59,9 @@ function hosts(env) {
     ? { api: "https://customer-api.open-meteo.com", ens: "https://customer-ensemble-api.open-meteo.com", key, paid: true }
     : { api: "https://api.open-meteo.com", ens: "https://ensemble-api.open-meteo.com", key: "", paid: false };
 }
-function url(base, pts, days, model, key) {
+function url(base, pts, days, model, key, vars = VARS) {
   return base + "?latitude=" + pts.map((p) => p.lat.toFixed(3)).join(",") + "&longitude=" + pts.map((p) => p.lon.toFixed(3)).join(",")
-    + "&hourly=" + VARS.join(",") + "&models=" + model + "&forecast_days=" + days + "&timezone=UTC&wind_speed_unit=ms"
+    + "&hourly=" + vars.join(",") + "&models=" + model + "&forecast_days=" + days + "&timezone=UTC&wind_speed_unit=ms"
     + (key ? "&apikey=" + encodeURIComponent(key) : "");
 }
 async function getJSON(u, label, tries = 4) {
@@ -112,7 +114,7 @@ async function bouwUur(H, run) {
   log("uurwaarden:", pts.length, "punten");
   for (let i = 0; i < pts.length; i += B) {
     const ch = pts.slice(i, i + B);
-    const j = await getJSON(url(H.api + "/v1/forecast", ch, 8, "ecmwf_ifs", H.key), "uurwaarden " + (i / B + 1));
+    const j = await getJSON(url(H.api + "/v1/forecast", ch, 8, "ecmwf_ifs", H.key, VARS_H), "uurwaarden " + (i / B + 1));
     const a = Array.isArray(j) ? j : [j];
     if (a.length !== ch.length) throw new Error("uurwaarden: aantal punten klopt niet");
     res.push(...a);
@@ -120,11 +122,14 @@ async function bouwUur(H, run) {
   const times = res[0].hourly.time.map((s) => new Date(Date.parse(s + "Z")));
   const nt = times.length, nc = pts.length, n = nt * nc;
   const A = { wbgt_zon: new Float32Array(n), wbgt_schaduw: new Float32Array(n), ta: new Float32Array(n), rh: new Float32Array(n), wind10: new Float32Array(n), straling: new Float32Array(n) };
+  const X = { druk: new Float32Array(n), dauwpunt: new Float32Array(n), straling_direct: new Float32Array(n), straling_diffuus: new Float32Array(n) }; // alleen voor het archief
+  const num = (x) => (x == null || !Number.isFinite(x) ? NaN : x);
   let leeg = 0;
   for (let k = 0; k < nc; k++) {
     const h = res[k].hourly || {};
     for (let t = 0; t < nt; t++) {
       const i = t * nc + k, ta = h.temperature_2m?.[t], rh = h.relative_humidity_2m?.[t], v = h.wind_speed_10m?.[t], S = h.shortwave_radiation?.[t], p = h.surface_pressure?.[t];
+      X.druk[i] = num(p); X.dauwpunt[i] = num(h.dew_point_2m?.[t]); X.straling_direct[i] = num(h.direct_radiation?.[t]); X.straling_diffuus[i] = num(h.diffuse_radiation?.[t]);
       const w = wbgtUur(times[t], pts[k].lat, pts[k].lon, ta, rh, v, S, p);
       if (!w) { A.ta[i] = A.rh[i] = A.wind10[i] = A.straling[i] = A.wbgt_zon[i] = A.wbgt_schaduw[i] = NaN; leeg++; continue; }
       A.ta[i] = ta; A.rh[i] = rh; A.wind10[i] = v; A.straling[i] = Math.max(0, S); A.wbgt_zon[i] = w[0]; A.wbgt_schaduw[i] = w[1];
@@ -133,7 +138,7 @@ async function bouwUur(H, run) {
   const schaal = { wbgt_zon: 100, wbgt_schaduw: 100, ta: 100, rh: 10, wind10: 100, straling: 10 };
   const data = {}; for (const k of Object.keys(schaal)) data[k] = encode16(A[k], schaal[k]);
   log("uurwaarden klaar:", nt, "uren,", leeg, "lege waarden");
-  LAATSTE_UUR = { times, A, pts, idx };
+  LAATSTE_UUR = { times, A, X, pts, idx };
   return {
     formaat: "wbgt-be-1", bron: "ECMWF IFS HRES (9 km) via Open-Meteo", model: "ecmwf_ifs", run, aangemaakt: new Date().toISOString(),
     raster: { nx: GRID_H.nx, lon0: GRID_H.lon0, lat0: GRID_H.lat0, dlon: GRID_H.dlon, dlat: GRID_H.dlat },
@@ -190,6 +195,7 @@ async function bouwEns(H, run, wait) {
 
 // ---------- archief: tijdreeks en daagmaxima, nooit overschreven ----------
 // reeks/JJJJ/MM/<run>.csv.gz : per uur de meest recente voorspelling (uren vanaf het vorige archiefuur tot run + 5 uur)
+// vooruit/JJJJ/MM/<run>.csv.gz: alleen 00 en 12 UTC; alle daguren (8 tot 18 uur Brussel) van vandaag tot dag 7, met alle weergegevens
 // maxima/JJJJ/MM/<run>.csv.gz: per dag (8 tot 18 uur Brussel) de hoogste WBGT, alleen voor de runs van 00 en 12 UTC
 // CSV met puntkomma en decimale komma (Belgische Excel); cellen.csv geeft de coördinaten per cel.
 const fLokaal = new Intl.DateTimeFormat("sv-SE", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -202,7 +208,11 @@ function archiveer(dir, run, U) {
   if (!run || !U) return false;
   const st = (() => { try { return JSON.parse(fs.readFileSync(path.join(dir, "status.json"), "utf8")); } catch { return {}; } })();
   const R = Date.parse(run), stamp = run.slice(0, 13) + "Z", jm = run.slice(0, 4) + "/" + run.slice(5, 7);
-  const { times, A, pts, idx } = U, nc = pts.length;
+  const { times, A, X, pts, idx } = U, nc = pts.length;
+  const KOP = "tijd_utc;tijd_brussel;cel;wbgt_zon;wbgt_schaduw;ta;rh;dauwpunt;wind10;straling;straling_direct;straling_diffuus;druk";
+  const rij = (d, i, k, extra) => d.toISOString().slice(0, 16) + "Z;" + fLokaal.format(d) + ";" + (extra !== undefined ? extra + ";" : "") + idx[k] + ";" + komma(A.wbgt_zon[i], 1) + ";" + komma(A.wbgt_schaduw[i], 1) + ";"
+    + komma(A.ta[i], 1) + ";" + komma(A.rh[i], 0) + ";" + komma(X.dauwpunt[i], 1) + ";" + komma(A.wind10[i], 1) + ";" + komma(A.straling[i], 0) + ";"
+    + komma(X.straling_direct[i], 0) + ";" + komma(X.straling_diffuus[i], 0) + ";" + komma(X.druk[i], 1);
   let veranderd = false;
   // cellen
   const cellenTekst = "cel;lat;lon\n" + idx.map((c, k) => c + ";" + komma(pts[k].lat, 3) + ";" + komma(pts[k].lon, 3)).join("\n") + "\n";
@@ -211,19 +221,26 @@ function archiveer(dir, run, U) {
   // reeks
   const start = Math.max(st.laatste_uur ? Date.parse(st.laatste_uur) + 3600000 : R, times[0].getTime());
   const eind = R + 5 * 3600000;
-  const rijen = ["tijd_utc;tijd_brussel;cel;wbgt_zon;wbgt_schaduw;ta;rh;wind10;straling"];
+  const rijen = [KOP];
   let laatste = null;
   times.forEach((d, t) => {
     const ms = d.getTime(); if (ms < start || ms > eind) return;
-    const tu = d.toISOString().slice(0, 16) + "Z", tl = fLokaal.format(d);
-    for (let k = 0; k < nc; k++) {
-      const i = t * nc + k;
-      rijen.push(tu + ";" + tl + ";" + idx[k] + ";" + komma(A.wbgt_zon[i], 1) + ";" + komma(A.wbgt_schaduw[i], 1) + ";" + komma(A.ta[i], 1) + ";" + komma(A.rh[i], 0) + ";" + komma(A.wind10[i], 1) + ";" + komma(A.straling[i], 0));
-    }
+    for (let k = 0; k < nc; k++) rijen.push(rij(d, t * nc + k, k));
     laatste = d.toISOString();
   });
   const rp = path.join(dir, "reeks", jm, stamp + ".csv.gz");
   if (laatste && !fs.existsSync(rp)) { schrijfGz(rp, rijen.join("\n") + "\n"); st.laatste_uur = laatste; veranderd = true; log("archief: reeks", rp, rijen.length - 1, "rijen"); }
+  // vooruit: alle daguren tot dag 7 met alle weergegevens (alleen 00 en 12 UTC)
+  const vp = path.join(dir, "vooruit", jm, stamp + ".csv.gz");
+  if ([0, 12].includes(new Date(R).getUTCHours()) && !fs.existsSync(vp)) {
+    const runDag0 = Date.parse(fDate.format(new Date(R))), vr = [KOP.replace("tijd_brussel;", "tijd_brussel;dagen_vooruit;")];
+    times.forEach((d, t) => {
+      const hr = hourOf(d); if (hr < 8 || hr > 18 || d.getTime() < R) return;
+      const vooruit = Math.round((Date.parse(fDate.format(d)) - runDag0) / 86400000);
+      for (let k = 0; k < nc; k++) vr.push(rij(d, t * nc + k, k, vooruit));
+    });
+    if (vr.length > 1) { schrijfGz(vp, vr.join("\n") + "\n"); veranderd = true; log("archief: vooruit", vp, vr.length - 1, "rijen"); }
+  }
   // daagmaxima (alleen 00 en 12 UTC: die runs lopen tot dag 7 en verder)
   const mp = path.join(dir, "maxima", jm, stamp + ".csv.gz");
   if ([0, 12].includes(new Date(R).getUTCHours()) && !fs.existsSync(mp)) {
