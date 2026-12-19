@@ -9,7 +9,7 @@ Dit project berekent automatisch de voorspelde WBGT (Wet Bulb Globe Temperature)
 - Bij de ensembleruns van 00 en 12 UTC wordt `wbgt_ensemble.json` opnieuw berekend: per cel van 0,25 graden (86 cellen) en per dag het hoogste uur tussen 8 en 18 uur van elk van de 51 leden, in de zon en in de schaduw.
 - De WBGT wordt berekend volgens Liljegren et al. (2008), met dezelfde code als in de tool (`scripts/wbgt.mjs`).
 - De tool (`site/index.html`) en de twee bestanden worden samen gepubliceerd. Bezoekers lezen alleen die bestanden en spreken Open-Meteo zelf niet aan. Het verbruik hangt dus niet af van het aantal bezoekers.
-- Na elke nieuwe HRES-run bewaart de taak een deel van de voorspelling in de map `archief`: per uur de meest recente waarden voor alle punten (WBGT en alle weergegevens), en voor de runs van 00 en 12 UTC alle daguren tot dag 7 en de hoogste WBGT per dag. Zo ontstaat een tijdreeks, bv. om de voorspelling later te toetsen aan metingen of opnieuw te berekenen. Verwacht ongeveer 250 tot 500 MB per jaar; GitHub raadt aan een repository onder 1 GB te houden, dus na enkele jaren moet het archief naar een andere opslag. Uitleg in `archief/LEESMIJ.md`.
+- Na elke nieuwe HRES-run bewaart de taak een deel van de voorspelling als archief: per uur de meest recente waarden voor alle punten (WBGT en alle weergegevens), en voor de runs van 00 en 12 UTC alle daguren tot dag 7 en de hoogste WBGT per dag. De bestanden komen als bijlagen bij een release per maand (Archief JJJJ-MM), en in het nieuwe jaar maakt de taak één zip van het vorige jaar (Archief JJJJ). Releases tellen niet mee voor de grootte van de repository. Verwacht ongeveer 250 tot 500 MB per jaar. Uitleg in `archief/LEESMIJ.md`.
 - Mislukt een stap, dan blijft het vorige bestand online. Lukt er niets, dan wordt de run als mislukt gemeld en krijgt de eigenaar van de repository een e-mail van GitHub.
 
 ## Verbruik bij Open-Meteo
@@ -53,4 +53,5 @@ Open daarna `http://localhost:8000`. Een rechtstreeks geopend bestand (`file://`
 - `scripts/wbgt.mjs`: WBGT-berekening volgens Liljegren et al. (2008)
 - `scripts/belgie.json`: omtrek van België, om de rasterpunten te kiezen
 - `.github/workflows/voorspelling.yml`: de geplande taak en de publicatie op GitHub Pages
-- `archief/`: tijdreeks en daagmaxima van de voorspelling (zie `archief/LEESMIJ.md`)
+- `archief/LEESMIJ.md`: uitleg bij het archief (de bestanden zelf staan bij de releases)
+- `scripts/archief_upload.sh`, `scripts/archief_jaar.sh`: zetten het archief bij de releases en maken de jaarzip

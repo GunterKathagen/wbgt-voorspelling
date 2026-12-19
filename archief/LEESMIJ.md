@@ -1,21 +1,27 @@
 # Archief van de WBGT-voorspelling
 
-De geplande taak bewaart hier na elke nieuwe ECMWF-run (IFS HRES, 9 km) een deel van de voorspelling. Bestaande bestanden worden nooit overschreven, zodat een doorlopende tijdreeks ontstaat. Alle bestanden zijn CSV met puntkomma als scheidingsteken en een komma als decimaalteken (Belgische Excel; in R: `read.csv2`). Ze zijn gecomprimeerd (`.csv.gz`); pak ze uit met 7-Zip of een gelijkaardig programma.
+Na elke nieuwe ECMWF-run (IFS HRES, 9 km) bewaart de geplande taak een deel van de voorspelling. De bestanden staan niet in de repository zelf, maar als bijlagen bij releases (GitHub > Releases), zodat de repository klein blijft:
+
+- **Archief JJJJ-MM**: één release per maand, aangevuld na elke run.
+- **Archief JJJJ (volledig jaar)**: in het nieuwe jaar maakt de taak één zip met alle maanden van het vorige jaar, per maand in een eigen map. Dat bestand kan in één keer gedownload en bv. in Drive bewaard worden. De maandreleases blijven staan.
+
+Bestaande bestanden worden nooit overschreven. Alle bestanden zijn CSV met puntkomma als scheidingsteken en een komma als decimaalteken (Belgische Excel; in R: `read.csv2`). De meeste zijn gecomprimeerd (`.csv.gz`); pak ze uit met 7-Zip of een gelijkaardig programma.
 
 ## Bestanden
 
 - `cellen.csv`: per rastercel (`cel`) de coördinaten van het midden (`lat`, `lon`, graden). Het rooster is ongeveer 9 km.
-- `reeks/JJJJ/MM/<run>.csv.gz`: per uur de meest recente voorspelling, voor alle cellen. Elk bestand bevat de uren vanaf het vorige bewaarde uur tot en met 5 uur na het begin van de run, zodat elk uur uit de nieuwste beschikbare run komt (0 tot 5 uur vooruit).
+- `reeks_<run>.csv.gz`: per uur de meest recente voorspelling, voor alle cellen. Elk bestand bevat de uren vanaf het vorige bewaarde uur tot en met 5 uur na het begin van de run, zodat elk uur uit de nieuwste beschikbare run komt (0 tot 5 uur vooruit).
   - `tijd_utc`, `tijd_brussel`: het uur
   - `wbgt_zon`, `wbgt_schaduw`: WBGT in °C, berekend volgens Liljegren et al. (2008)
   - `ta`: luchttemperatuur op 2 m (°C); `rh`: relatieve vochtigheid (%); `dauwpunt`: dauwpunt op 2 m (°C); `wind10`: wind op 10 m (m/s)
   - `straling`: globale straling; `straling_direct`, `straling_diffuus`: de directe en diffuse straling op een horizontaal vlak; alle drie het gemiddelde over het voorgaande uur (W/m²)
   - `druk`: luchtdruk aan het oppervlak (hPa)
   - De WBGT is berekend uit `ta`, `rh`, `wind10`, `straling` en `druk`, met de zonnestand op het midden van het voorgaande uur. De directe en diffuse straling en het dauwpunt worden bewaard voor latere herberekeningen; de huidige berekening schat de verdeling direct/diffuus zelf uit de globale straling.
-- `vooruit/JJJJ/MM/<run>.csv.gz`: alleen voor de runs van 00 en 12 UTC. Alle daguren (8 tot 18 uur Brussel) vanaf het begin van de run tot dag 7, voor alle cellen, met dezelfde kolommen als `reeks` en daarnaast `dagen_vooruit` (0 = de dag van de run). Hiermee kunnen ook de vooruitzichten later opnieuw berekend worden.
-- `maxima/JJJJ/MM/<run>.csv.gz`: alleen voor de runs van 00 en 12 UTC. Per cel en per dag de hoogste WBGT tussen 8 en 18 uur (Brussel), voor vandaag tot dag 7.
-  - `run_utc`, `dag`, `dagen_vooruit` (0 = de dag van de run), `cel`, `max_zon`, `max_schaduw`
-- `status.json`: het laatst bewaarde uur en de laatste run (voor de taak zelf).
+- `vooruit_<run>.csv.gz`: alleen voor de runs van 00 en 12 UTC. Alle daguren (8 tot 18 uur Brussel) vanaf het begin van de run tot dag 7, voor alle cellen, met dezelfde kolommen als `reeks` en daarnaast `dagen_vooruit` (0 = de dag van de run). Hiermee kunnen ook de vooruitzichten later opnieuw berekend worden.
+- `maxima_<run>.csv.gz`: alleen voor de runs van 00 en 12 UTC. Per cel en per dag de hoogste WBGT tussen 8 en 18 uur (Brussel), voor vandaag tot dag 7.
+  - `run_utc`, `dag`, `dagen_vooruit`, `cel`, `max_zon`, `max_schaduw`
+
+`<run>` is het begin van de modelrun in UTC, bv. `2026-12-19T00Z`. Het laatst bewaarde uur staat in `archief_status.json` op de gepubliceerde site.
 
 ## Bron en beperkingen
 

@@ -37,7 +37,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
-      contents: write   # archief bewaren in de repository
+      contents: write   # archief bewaren als releases
       pages: write
     outputs:
       changed: ${{ steps.bouw.outputs.changed }}
@@ -55,16 +55,14 @@ jobs:
           PAGES_URL: ${{ steps.pages.outputs.base_url }}
           FORCE: ${{ inputs.force }}
           OPEN_METEO_APIKEY: ${{ secrets.OPEN_METEO_APIKEY }}
-          ARCHIEF_DIR: archief
-      - name: Archief bewaren
+          ARCHIEF_DIR: archief-tmp
+      # archief als bijlagen bij een release per maand; mislukt dit, dan wordt niets gepubliceerd en probeert
+      # de volgende run het opnieuw (archief_status.json op de site schuift pas op na een geslaagde publicatie)
+      - name: Archief bewaren als release
         if: steps.bouw.outputs.archief == 'true'
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add archief
-          git commit -q -m "Archief: nieuwe ECMWF-run" || exit 0
-          git pull -q --rebase origin main || true
-          git push -q
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/archief_upload.sh archief-tmp
       - if: steps.bouw.outputs.changed == 'true'
         uses: actions/upload-pages-artifact@v3
         with:

@@ -12,7 +12,7 @@
 //   FORCE              "true": alles opnieuw berekenen
 //   OPEN_METEO_APIKEY  optioneel, sleutel van een betalend plan (als geheim in GitHub, nooit in de code)
 //   GITHUB_EVENT_NAME  "push": site opnieuw publiceren met de vorige gegevens
-//   ARCHIEF_DIR        map voor het archief (standaard archief); zie archiveer() hieronder
+//   ARCHIEF_DIR        tijdelijke map voor de archiefbestanden (standaard archief-tmp); zie archiveer() hieronder
 import fs from "node:fs";
 import zlib from "node:zlib";
 import path from "node:path";
@@ -193,58 +193,54 @@ async function bouwEns(H, run, wait) {
   };
 }
 
-// ---------- archief: tijdreeks en daagmaxima, nooit overschreven ----------
-// reeks/JJJJ/MM/<run>.csv.gz : per uur de meest recente voorspelling (uren vanaf het vorige archiefuur tot run + 5 uur)
-// vooruit/JJJJ/MM/<run>.csv.gz: alleen 00 en 12 UTC; alle daguren (8 tot 18 uur Brussel) van vandaag tot dag 7, met alle weergegevens
-// maxima/JJJJ/MM/<run>.csv.gz: per dag (8 tot 18 uur Brussel) de hoogste WBGT, alleen voor de runs van 00 en 12 UTC
+// ---------- archief: tijdreeks, daguren tot dag 7 en daagmaxima ----------
+// De bestanden komen niet in de repository maar als bijlagen bij een release per maand (archief-JJJJ-MM);
+// scripts/archief_upload.sh zet ze daar en maakt na elk jaar één zip (archief-JJJJ). Releases tellen niet mee
+// voor de grootte van de repository. Bestaande bestanden worden nooit overschreven.
+//   reeks_<run>.csv.gz  : per uur de meest recente voorspelling (vanaf het vorige bewaarde uur tot run + 5 uur)
+//   vooruit_<run>.csv.gz: alleen 00 en 12 UTC; alle daguren (8 tot 18 uur Brussel) tot dag 7, met alle weergegevens
+//   maxima_<run>.csv.gz : alleen 00 en 12 UTC; per dag de hoogste WBGT (8 tot 18 uur Brussel) tot dag 7
 // CSV met puntkomma en decimale komma (Belgische Excel); cellen.csv geeft de coördinaten per cel.
+// Het laatst bewaarde uur staat in archief_status.json op de gepubliceerde site.
 const fLokaal = new Intl.DateTimeFormat("sv-SE", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const komma = (x, d) => (Number.isFinite(x) ? x.toFixed(d).replace(".", ",") : "");
 function schrijfGz(file, tekst) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, zlib.gzipSync(Buffer.from(tekst, "utf8"), { level: 9 }));
 }
-function archiveer(dir, run, U) {
-  if (!run || !U) return false;
-  const st = (() => { try { return JSON.parse(fs.readFileSync(path.join(dir, "status.json"), "utf8")); } catch { return {}; } })();
-  const R = Date.parse(run), stamp = run.slice(0, 13) + "Z", jm = run.slice(0, 4) + "/" + run.slice(5, 7);
-  const { times, A, X, pts, idx } = U, nc = pts.length;
+function archiveer(dir, run, U, st) {
+  if (!run || !U) return null;
+  const R = Date.parse(run), stamp = run.slice(0, 13) + "Z", rel = "archief-" + run.slice(0, 7);
+  const { times, A, X, pts, idx } = U, nc = pts.length, uit = [];
+  const volledig = [0, 12].includes(new Date(R).getUTCHours());
   const KOP = "tijd_utc;tijd_brussel;cel;wbgt_zon;wbgt_schaduw;ta;rh;dauwpunt;wind10;straling;straling_direct;straling_diffuus;druk";
   const rij = (d, i, k, extra) => d.toISOString().slice(0, 16) + "Z;" + fLokaal.format(d) + ";" + (extra !== undefined ? extra + ";" : "") + idx[k] + ";" + komma(A.wbgt_zon[i], 1) + ";" + komma(A.wbgt_schaduw[i], 1) + ";"
     + komma(A.ta[i], 1) + ";" + komma(A.rh[i], 0) + ";" + komma(X.dauwpunt[i], 1) + ";" + komma(A.wind10[i], 1) + ";" + komma(A.straling[i], 0) + ";"
     + komma(X.straling_direct[i], 0) + ";" + komma(X.straling_diffuus[i], 0) + ";" + komma(X.druk[i], 1);
-  let veranderd = false;
-  // cellen
-  const cellenTekst = "cel;lat;lon\n" + idx.map((c, k) => c + ";" + komma(pts[k].lat, 3) + ";" + komma(pts[k].lon, 3)).join("\n") + "\n";
-  const cp = path.join(dir, "cellen.csv");
-  if (!fs.existsSync(cp) || fs.readFileSync(cp, "utf8") !== cellenTekst) { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(cp, cellenTekst); veranderd = true; }
+  fs.mkdirSync(dir, { recursive: true });
   // reeks
-  const start = Math.max(st.laatste_uur ? Date.parse(st.laatste_uur) + 3600000 : R, times[0].getTime());
-  const eind = R + 5 * 3600000;
-  const rijen = [KOP];
-  let laatste = null;
-  times.forEach((d, t) => {
-    const ms = d.getTime(); if (ms < start || ms > eind) return;
-    for (let k = 0; k < nc; k++) rijen.push(rij(d, t * nc + k, k));
-    laatste = d.toISOString();
-  });
-  const rp = path.join(dir, "reeks", jm, stamp + ".csv.gz");
-  if (laatste && !fs.existsSync(rp)) { schrijfGz(rp, rijen.join("\n") + "\n"); st.laatste_uur = laatste; veranderd = true; log("archief: reeks", rp, rijen.length - 1, "rijen"); }
-  // vooruit: alle daguren tot dag 7 met alle weergegevens (alleen 00 en 12 UTC)
-  const vp = path.join(dir, "vooruit", jm, stamp + ".csv.gz");
-  if ([0, 12].includes(new Date(R).getUTCHours()) && !fs.existsSync(vp)) {
+  if (st.laatste_run !== run) {
+    const start = Math.max(st.laatste_uur ? Date.parse(st.laatste_uur) + 3600000 : R, times[0].getTime(), R - 48 * 3600000);
+    const eind = R + 5 * 3600000, rijen = [KOP];
+    let laatste = null;
+    times.forEach((d, t) => {
+      const ms = d.getTime(); if (ms < start || ms > eind) return;
+      for (let k = 0; k < nc; k++) rijen.push(rij(d, t * nc + k, k));
+      laatste = d.toISOString();
+    });
+    if (laatste) { schrijfGz(path.join(dir, "reeks_" + stamp + ".csv.gz"), rijen.join("\n") + "\n"); uit.push("reeks_" + stamp + ".csv.gz"); st.laatste_uur = laatste; log("archief: reeks", rijen.length - 1, "rijen"); }
+  }
+  if (volledig && st.laatste_run !== run) {
+    // vooruit
     const runDag0 = Date.parse(fDate.format(new Date(R))), vr = [KOP.replace("tijd_brussel;", "tijd_brussel;dagen_vooruit;")];
     times.forEach((d, t) => {
       const hr = hourOf(d); if (hr < 8 || hr > 18 || d.getTime() < R) return;
       const vooruit = Math.round((Date.parse(fDate.format(d)) - runDag0) / 86400000);
       for (let k = 0; k < nc; k++) vr.push(rij(d, t * nc + k, k, vooruit));
     });
-    if (vr.length > 1) { schrijfGz(vp, vr.join("\n") + "\n"); veranderd = true; log("archief: vooruit", vp, vr.length - 1, "rijen"); }
-  }
-  // daagmaxima (alleen 00 en 12 UTC: die runs lopen tot dag 7 en verder)
-  const mp = path.join(dir, "maxima", jm, stamp + ".csv.gz");
-  if ([0, 12].includes(new Date(R).getUTCHours()) && !fs.existsSync(mp)) {
-    const runDag = fDate.format(new Date(R)), mx = {}; // dag -> [zon[], schaduw[], n[]]
+    if (vr.length > 1) { schrijfGz(path.join(dir, "vooruit_" + stamp + ".csv.gz"), vr.join("\n") + "\n"); uit.push("vooruit_" + stamp + ".csv.gz"); log("archief: vooruit", vr.length - 1, "rijen"); }
+    // daagmaxima
+    const mx = {};
     times.forEach((d, t) => {
       const hr = hourOf(d); if (hr < 8 || hr > 18) return;
       const dag = fDate.format(d), M = mx[dag] || (mx[dag] = [new Float32Array(nc).fill(-99), new Float32Array(nc).fill(-99), new Uint8Array(nc)]);
@@ -257,13 +253,20 @@ function archiveer(dir, run, U) {
     });
     const mr = ["run_utc;dag;dagen_vooruit;cel;max_zon;max_schaduw"];
     for (const dag of Object.keys(mx).sort()) {
-      const M = mx[dag], vooruit = Math.round((Date.parse(dag) - Date.parse(runDag)) / 86400000);
+      const M = mx[dag], vooruit = Math.round((Date.parse(dag) - runDag0) / 86400000);
       for (let k = 0; k < nc; k++) if (M[2][k] >= 6) mr.push(stamp + ";" + dag + ";" + vooruit + ";" + idx[k] + ";" + komma(M[0][k], 1) + ";" + komma(M[1][k], 1));
     }
-    if (mr.length > 1) { schrijfGz(mp, mr.join("\n") + "\n"); veranderd = true; log("archief: maxima", mp, mr.length - 1, "rijen"); }
+    if (mr.length > 1) { schrijfGz(path.join(dir, "maxima_" + stamp + ".csv.gz"), mr.join("\n") + "\n"); uit.push("maxima_" + stamp + ".csv.gz"); log("archief: maxima", mr.length - 1, "rijen"); }
   }
-  if (veranderd) { st.laatste_run = run; st.bijgewerkt = new Date().toISOString(); fs.writeFileSync(path.join(dir, "status.json"), JSON.stringify(st, null, 1) + "\n"); }
-  return veranderd;
+  if (!uit.length) return null;
+  // cellen en uitleg gaan mee in elke maandrelease
+  fs.writeFileSync(path.join(dir, "cellen.csv"), "cel;lat;lon\n" + idx.map((c, k) => c + ";" + komma(pts[k].lat, 3) + ";" + komma(pts[k].lon, 3)).join("\n") + "\n");
+  uit.push("cellen.csv");
+  const leesmij = path.join(HERE, "..", "archief", "LEESMIJ.md");
+  if (fs.existsSync(leesmij)) { fs.copyFileSync(leesmij, path.join(dir, "LEESMIJ.md")); uit.push("LEESMIJ.md"); }
+  fs.writeFileSync(path.join(dir, "upload.tsv"), uit.map((f) => rel + "\t" + f).join("\n") + "\n");
+  st.laatste_run = run; st.bijgewerkt = new Date().toISOString();
+  return st;
 }
 
 export async function main(env = process.env) {
@@ -274,6 +277,7 @@ export async function main(env = process.env) {
   const base = env.PAGES_URL ? env.PAGES_URL.replace(/\/?$/, "/") : "";
   const prevH = base ? await tryJSON(base + "wbgt_voorspelling.json") : null;
   const prevE = base ? await tryJSON(base + "wbgt_ensemble.json") : null;
+  const prevA = (base ? await tryJSON(base + "archief_status.json") : null) || {};
   // metadata-aanvragen tellen niet mee voor de limieten van Open-Meteo
   const runH = await metaRun("https://api.open-meteo.com/data/ecmwf_ifs/static/meta.json");
   const runE = await metaRun("https://ensemble-api.open-meteo.com/data/ecmwf_ifs025_ensemble/static/meta.json");
@@ -294,10 +298,12 @@ export async function main(env = process.env) {
     if (prev) fs.writeFileSync(path.join(OUT, file), JSON.stringify(prev));
   }
   await stap(needH, prevH, "wbgt_voorspelling.json", () => bouwUur(H, runH));
+  let statusA = prevA;
   if (needH && LAATSTE_UUR) {
-    try { if (archiveer(env.ARCHIEF_DIR || "archief", runH, LAATSTE_UUR)) setOutput(env, "archief", "true"); }
+    try { const st = archiveer(env.ARCHIEF_DIR || "archief-tmp", runH, LAATSTE_UUR, { ...prevA }); if (st) { statusA = st; setOutput(env, "archief", "true"); } }
     catch (e) { console.log("::warning::archief niet bijgewerkt: " + e.message); }
   }
+  fs.writeFileSync(path.join(OUT, "archief_status.json"), JSON.stringify(statusA, null, 1) + "\n");
   if (needH && needE && wait) await sleep(65000);
   await stap(needE, prevE, "wbgt_ensemble.json", () => bouwEns(H, runE, wait));
   fs.copyFileSync(path.join(HERE, "..", "site", "index.html"), path.join(OUT, "index.html"));
