@@ -195,8 +195,8 @@ async function bouwEns(H, run, wait) {
 
 // ---------- archief: tijdreeks, daguren tot dag 7 en daagmaxima ----------
 // De bestanden komen niet in de repository maar als bijlagen bij een release per maand (archief-JJJJ-MM);
-// scripts/archief_upload.sh zet ze daar en maakt na elk jaar één zip (archief-JJJJ). Releases tellen niet mee
-// voor de grootte van de repository. Bestaande bestanden worden nooit overschreven.
+// scripts/archief_upload.sh zet ze daar en maakt na elk jaar één zip (archief-JJJJ). Releasebestanden staan buiten
+// de git-geschiedenis, zodat de repository niet groeit. De bestanden van een run worden achteraf niet gewijzigd.
 //   reeks_<run>.csv.gz  : per uur de meest recente voorspelling (vanaf het vorige bewaarde uur tot run + 5 uur)
 //   vooruit_<run>.csv.gz: alleen 00 en 12 UTC; alle daguren (8 tot 18 uur Brussel) tot dag 7, met alle weergegevens
 //   maxima_<run>.csv.gz : alleen 00 en 12 UTC; per dag de hoogste WBGT (8 tot 18 uur Brussel) tot dag 7

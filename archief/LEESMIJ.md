@@ -1,6 +1,6 @@
 # Archief van de WBGT-voorspelling
 
-Na elke nieuwe ECMWF-run (IFS HRES, 9 km) bewaart de geplande taak een deel van de voorspelling. De bestanden staan niet in de repository zelf, maar als bijlagen bij releases (GitHub > Releases), zodat de repository klein blijft:
+Na elke nieuwe ECMWF-run (IFS HRES, 9 km) bewaart de geplande taak een deel van de voorspelling. De bestanden staan niet in de repository zelf, maar als bijlagen bij releases (GitHub > Releases), zodat de repository zelf niet groeit:
 
 - **Archief JJJJ-MM**: één release per maand, aangevuld na elke run.
 - **Archief JJJJ (volledig jaar)**: in het nieuwe jaar maakt de taak één zip met alle maanden van het vorige jaar, per maand in een eigen map. Dat bestand kan in één keer gedownload en bv. in Drive bewaard worden. De maandreleases blijven staan.
