@@ -2,7 +2,9 @@
 # Eenmaal per jaar: alle maandreleases van het vorige jaar samen in één zip (release archief-JJJJ),
 # om in één keer te downloaden en bv. in Drive te bewaren. De maandreleases blijven staan.
 set -euo pipefail
-JAAR=$(TZ=Europe/Brussels date +%Y); VORIG=$((JAAR - 1))
+# releases volgen de UTC-datum van de run; pas vanaf 2 januari (UTC), zodat de laatste run van december zeker mee is
+JAAR=$(date -u +%Y); VORIG=$((JAAR - 1))
+[ "$((10#$(date -u +%j)))" -ge 2 ] || exit 0
 if gh release view "archief-$VORIG" >/dev/null 2>&1; then exit 0; fi
 maanden=$(gh release list --limit 300 --json tagName -q '.[].tagName' | grep -E "^archief-$VORIG-[0-9]{2}$" | sort || true)
 [ -n "$maanden" ] || exit 0

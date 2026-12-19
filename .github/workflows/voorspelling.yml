@@ -56,13 +56,17 @@ jobs:
           FORCE: ${{ inputs.force }}
           OPEN_METEO_APIKEY: ${{ secrets.OPEN_METEO_APIKEY }}
           ARCHIEF_DIR: archief-tmp
-      # archief als bijlagen bij een release per maand; mislukt dit, dan wordt niets gepubliceerd en probeert
-      # de volgende run het opnieuw (archief_status.json op de site schuift pas op na een geslaagde publicatie)
+      # archief als bijlagen bij een release per maand; mislukt dit, dan wordt de voorspelling toch gepubliceerd,
+      # maar blijft archief_status.json staan, zodat de volgende modelrun de tijdreeks aanvult
       - name: Archief bewaren als release
         if: steps.bouw.outputs.archief == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash scripts/archief_upload.sh archief-tmp
+        run: |
+          if ! bash scripts/archief_upload.sh archief-tmp; then
+            echo "::warning::archief niet (volledig) bewaard; de volgende modelrun vult de tijdreeks aan"
+            cp archief-tmp/status_vorig.json _site/archief_status.json
+          fi
       - if: steps.bouw.outputs.changed == 'true'
         uses: actions/upload-pages-artifact@v3
         with:

@@ -5,7 +5,7 @@ Na elke nieuwe ECMWF-run (IFS HRES, 9 km) bewaart de geplande taak een deel van 
 - **Archief JJJJ-MM**: één release per maand, aangevuld na elke run.
 - **Archief JJJJ (volledig jaar)**: in het nieuwe jaar maakt de taak één zip met alle maanden van het vorige jaar, per maand in een eigen map. Dat bestand kan in één keer gedownload en bv. in Drive bewaard worden. De maandreleases blijven staan.
 
-Bestaande bestanden worden nooit overschreven. Alle bestanden zijn CSV met puntkomma als scheidingsteken en een komma als decimaalteken (Belgische Excel; in R: `read.csv2`). De meeste zijn gecomprimeerd (`.csv.gz`); pak ze uit met 7-Zip of een gelijkaardig programma.
+De bestanden van een run worden achteraf niet gewijzigd. Alle bestanden zijn CSV met puntkomma als scheidingsteken en een komma als decimaalteken (Belgische Excel; in R: `read.csv2`). De meeste zijn gecomprimeerd (`.csv.gz`); pak ze uit met 7-Zip of een gelijkaardig programma.
 
 ## Bestanden
 
@@ -25,4 +25,4 @@ Bestaande bestanden worden nooit overschreven. Alle bestanden zijn CSV met puntk
 
 ## Bron en beperkingen
 
-Gegevens: ECMWF (CC BY 4.0), via Open-Meteo (CC BY 4.0). Het zijn de waarden zoals Open-Meteo ze levert (punt op het modelrooster, temperatuur gecorrigeerd voor de hoogte, vochtigheid afgeleid uit het dauwpunt, straling omgezet naar uurgemiddelden), niet de oorspronkelijke modelbestanden van het ECMWF. Na ongeveer 90 uur zijn de modelgegevens 3-uurlijks en na 144 uur 6-uurlijks; Open-Meteo zet ze om naar uurwaarden. De voorspellingen zijn niet gekalibreerd of getoetst aan gemeten WBGT. Valt een run uit, dan vult de volgende run de ontbrekende uren aan zolang ze nog in de voorspelling zitten.
+Gegevens: ECMWF (CC BY 4.0), via Open-Meteo (CC BY 4.0). Het zijn de waarden zoals Open-Meteo ze levert (punt op het modelrooster, temperatuur gecorrigeerd voor de hoogte, vochtigheid afgeleid uit het dauwpunt, straling omgezet naar uurgemiddelden), niet de oorspronkelijke modelbestanden van het ECMWF. Na ongeveer 90 uur zijn de modelgegevens 3-uurlijks en na 144 uur 6-uurlijks; Open-Meteo zet ze om naar uurwaarden. De voorspellingen zijn niet gekalibreerd of getoetst aan gemeten WBGT. Valt een run uit of mislukt het bewaren, dan vult de volgende run de ontbrekende uren aan zolang ze nog in de voorspelling zitten (tot 48 uur terug); de bestanden `vooruit` en `maxima` van die run ontbreken dan. Uitzonderlijk staat een uur in twee `reeks`-bestanden; neem dan dat van de jongste run.

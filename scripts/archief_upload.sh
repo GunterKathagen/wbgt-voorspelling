@@ -15,4 +15,4 @@ while IFS=$'\t' read -r rel file; do
   gh release upload "$rel" "$DIR/$file" --clobber
   echo "bewaard: $rel/$file"
 done < "$DIR/upload.tsv"
-bash "$(dirname "$0")/archief_jaar.sh"
+bash "$(dirname "$0")/archief_jaar.sh" || echo "::warning::jaarbundel niet gemaakt; de volgende run probeert opnieuw"

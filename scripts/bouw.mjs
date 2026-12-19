@@ -300,7 +300,7 @@ export async function main(env = process.env) {
   await stap(needH, prevH, "wbgt_voorspelling.json", () => bouwUur(H, runH));
   let statusA = prevA;
   if (needH && LAATSTE_UUR) {
-    try { const st = archiveer(env.ARCHIEF_DIR || "archief-tmp", runH, LAATSTE_UUR, { ...prevA }); if (st) { statusA = st; setOutput(env, "archief", "true"); } }
+    try { const st = archiveer(env.ARCHIEF_DIR || "archief-tmp", runH, LAATSTE_UUR, { ...prevA }); if (st) { statusA = st; fs.writeFileSync(path.join(env.ARCHIEF_DIR || "archief-tmp", "status_vorig.json"), JSON.stringify(prevA) + "\n"); setOutput(env, "archief", "true"); } }
     catch (e) { console.log("::warning::archief niet bijgewerkt: " + e.message); }
   }
   fs.writeFileSync(path.join(OUT, "archief_status.json"), JSON.stringify(statusA, null, 1) + "\n");
