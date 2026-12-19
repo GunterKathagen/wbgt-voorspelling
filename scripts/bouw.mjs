@@ -152,7 +152,7 @@ async function bouwUur(H, run) {
 // Per lid en per uur de WBGT; daarna per uur de percentielen over de leden. De tool leidt daaruit per dag af in welke
 // uren het gekozen percentiel boven een actiewaarde ligt. Open-Meteo levert uurwaarden; het ensemble zelf heeft een stap
 // van 3 uur, dus de uren zijn bij benadering.
-const ENS_Q = [50, 60, 75, 90], ENS_UREN = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22];
+const ENS_Q = [50, 60, 75, 90], ENS_UREN = Array.from({ length: 24 }, (_, i) => i); // 0 tot 23 u Brussel: ook nachtwerk
 function kwantiel(a, q) { // a oplopend gesorteerd; lineaire interpolatie tussen leden, zoals in de tool
   const h = (a.length - 1) * q, i = Math.floor(h);
   return i + 1 < a.length ? a[i] + (h - i) * (a[i + 1] - a[i]) : a[i];
