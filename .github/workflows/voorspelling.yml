@@ -1,10 +1,11 @@
 name: WBGT-voorspelling
 
-# Elk uur kijken of er een nieuwe ECMWF-run is; alleen dan rekenen en publiceren.
+# Vier keer per uur kijken of er een nieuwe ECMWF-run is (GitHub laat geplande runs bij drukte soms vallen);
+# alleen bij een nieuwe run rekenen en publiceren.
 # De site staat op GitHub Pages (Settings > Pages > Source: GitHub Actions).
 on:
   schedule:
-    - cron: "23 * * * *"
+    - cron: "7,23,37,53 * * * *"
     # eerste van de maand: lege wijziging, zodat GitHub de geplande taak niet stillegt na 60 dagen zonder activiteit
     - cron: "17 3 1 * *"
   workflow_dispatch:
