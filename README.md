@@ -8,7 +8,7 @@ Dit project berekent automatisch de voorspelde WBGT (Wet Bulb Globe Temperature)
 - Bij een nieuwe run van IFS HRES (9 km) wordt `wbgt_voorspelling.json` opnieuw berekend: uurwaarden van vandaag tot dag 7, voor 479 punten op een rooster van ongeveer 9 km over België.
 - Bij de ensembleruns van 00 en 12 UTC wordt `wbgt_ensemble.json` opnieuw berekend: per cel van 0,25 graden (86 cellen), per dag en per uur (0 tot 23 uur) het 50e, 60e, 75e en 90e percentiel over de 51 leden, in de zon en in de schaduw (formaat `wbgt-ens-2`). De tool toont daarmee per dag de uren waarin het gekozen percentiel boven elke actiewaarde ligt. Het ensemble heeft een stap van 3 uur; Open-Meteo levert uurwaarden, dus de uren zijn bij benadering.
 - De WBGT wordt berekend volgens Liljegren et al. (2008), met dezelfde code als in de tool (`scripts/wbgt.mjs`).
-- De tool (`site/index.html`) en de twee bestanden worden samen gepubliceerd. Bezoekers lezen alleen die bestanden en spreken Open-Meteo zelf niet aan. Het verbruik hangt dus niet af van het aantal bezoekers.
+- De tool (`site/index.html`) en de twee bestanden worden samen gepubliceerd. Een testversie (`site/test.html`, op de site `test.html`) staat ernaast zolang ze in de repository zit; ze gebruikt dezelfde bestanden. Bezoekers lezen alleen die bestanden en spreken Open-Meteo zelf niet aan. Het verbruik hangt dus niet af van het aantal bezoekers.
 - Na elke nieuwe HRES-run bewaart de taak een deel van de voorspelling als archief: per uur de meest recente waarden voor alle punten (WBGT en alle weergegevens), en voor de runs van 00 en 12 UTC alle daguren tot dag 7 en de hoogste WBGT per dag. De bestanden komen als bijlagen bij een release per maand (Archief JJJJ-MM), en in het nieuwe jaar maakt de taak één zip van het vorige jaar (Archief JJJJ). Releasebestanden staan buiten de git-geschiedenis, zodat de repository zelf niet groeit. GitHub legt per bestand een grens van 2 GiB en per release 1000 bestanden op (een maand telt er ongeveer 250), en geen grens op de totale grootte. Verwacht ongeveer 250 tot 500 MB per jaar. Uitleg in `archief/LEESMIJ.md`.
 - Mislukt een stap, dan blijft het vorige bestand online. Lukt er niets, dan wordt de run als mislukt gemeld en krijgt de eigenaar van de repository een e-mail van GitHub.
 
@@ -49,6 +49,7 @@ Open daarna `http://localhost:8000`. Een rechtstreeks geopend bestand (`file://`
 ## Inhoud
 
 - `site/index.html`: de hittetool
+- `site/test.html`: testversie van de hittetool (tab 4, meerdere werkposten); niet de gewone tool
 - `scripts/bouw.mjs`: haalt de gegevens op, berekent de WBGT en schrijft de twee bestanden
 - `scripts/wbgt.mjs`: WBGT-berekening volgens Liljegren et al. (2008)
 - `scripts/belgie.json`: omtrek van België, om de rasterpunten te kiezen

@@ -322,6 +322,9 @@ export async function main(env = process.env) {
   if (needH && needE && wait) await sleep(65000);
   await stap(needE, prevE, "wbgt_ensemble.json", () => bouwEns(H, runE, wait));
   fs.copyFileSync(path.join(HERE, "..", "site", "index.html"), path.join(OUT, "index.html"));
+  // testversie van de tool, naast de gewone (alleen als het bestand bestaat)
+  const testp = path.join(HERE, "..", "site", "test.html");
+  if (fs.existsSync(testp)) fs.copyFileSync(testp, path.join(OUT, "test.html"));
   if (!gebouwd && !push) {
     // niets nieuws kunnen maken: de site blijft staan, de run wordt als mislukt gemeld zodat de eigenaar een mail krijgt
     setOutput(env, "changed", "false"); log("geen nieuwe gegevens kunnen maken"); process.exitCode = 1; return;
