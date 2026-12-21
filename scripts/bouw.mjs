@@ -60,9 +60,9 @@ function hosts(env) {
     ? { api: "https://customer-api.open-meteo.com", ens: "https://customer-ensemble-api.open-meteo.com", key, paid: true }
     : { api: "https://api.open-meteo.com", ens: "https://ensemble-api.open-meteo.com", key: "", paid: false };
 }
-function url(base, pts, days, model, key, vars = VARS) {
+function url(base, pts, days, model, key, vars = VARS, past = 0) {
   return base + "?latitude=" + pts.map((p) => p.lat.toFixed(3)).join(",") + "&longitude=" + pts.map((p) => p.lon.toFixed(3)).join(",")
-    + "&hourly=" + vars.join(",") + "&models=" + model + "&forecast_days=" + days + "&timezone=UTC&wind_speed_unit=ms"
+    + "&hourly=" + vars.join(",") + "&models=" + model + "&forecast_days=" + days + (past ? "&past_days=" + past : "") + "&timezone=UTC&wind_speed_unit=ms"
     + (key ? "&apikey=" + encodeURIComponent(key) : "");
 }
 async function getJSON(u, label, tries = 4) {
@@ -110,18 +110,25 @@ const r1 = (x) => Math.round(x * 10) / 10;
 let LAATSTE_UUR = null; // arrays van de laatste berekening van de uurwaarden, voor het archief
 
 // ---------- uurwaarden: IFS HRES 9 km, vandaag tot dag 7 ----------
+// Open-Meteo levert ook de dag ervoor (past_days=1), alleen voor het archief: de run van 18 UTC komt pas na
+// middernacht UTC binnen en zonder die dag zouden de uren 18 tot 23 UTC van de vorige dag nooit bewaard worden.
+// Het sitebestand begint zoals voorheen om 0 u UTC van vandaag.
+const VERLEDEN_DAGEN = 1, DAGEN_H = 8;
 async function bouwUur(H, run) {
   const { idx, pts } = cellsFor(GRID_H), B = 160, res = [];
   log("uurwaarden:", pts.length, "punten");
   for (let i = 0; i < pts.length; i += B) {
     const ch = pts.slice(i, i + B);
-    const j = await getJSON(url(H.api + "/v1/forecast", ch, 8, "ecmwf_ifs", H.key, VARS_H), "uurwaarden " + (i / B + 1));
+    const j = await getJSON(url(H.api + "/v1/forecast", ch, DAGEN_H, "ecmwf_ifs", H.key, VARS_H, VERLEDEN_DAGEN), "uurwaarden " + (i / B + 1));
     const a = Array.isArray(j) ? j : [j];
     if (a.length !== ch.length) throw new Error("uurwaarden: aantal punten klopt niet");
     res.push(...a);
   }
   const times = res[0].hourly.time.map((s) => new Date(Date.parse(s + "Z")));
   const nt = times.length, nc = pts.length, n = nt * nc;
+  // eerste uur van vandaag (UTC): vanaf hier gaat alles naar het sitebestand (ook als Open-Meteo de vorige dag niet zou leveren)
+  const off = Math.max(0, nt - DAGEN_H * 24);
+  if (nt < DAGEN_H * 24 || times[off].getUTCHours() !== 0) throw new Error("uurwaarden: de reeks begint of eindigt niet zoals verwacht");
   const A = { wbgt_zon: new Float32Array(n), wbgt_schaduw: new Float32Array(n), ta: new Float32Array(n), rh: new Float32Array(n), wind10: new Float32Array(n), straling: new Float32Array(n) };
   const X = { druk: new Float32Array(n), dauwpunt: new Float32Array(n), straling_direct: new Float32Array(n), straling_diffuus: new Float32Array(n) }; // alleen voor het archief
   const num = (x) => (x == null || !Number.isFinite(x) ? NaN : x);
@@ -132,18 +139,18 @@ async function bouwUur(H, run) {
       const i = t * nc + k, ta = h.temperature_2m?.[t], rh = h.relative_humidity_2m?.[t], v = h.wind_speed_10m?.[t], S = h.shortwave_radiation?.[t], p = h.surface_pressure?.[t];
       X.druk[i] = num(p); X.dauwpunt[i] = num(h.dew_point_2m?.[t]); X.straling_direct[i] = num(h.direct_radiation?.[t]); X.straling_diffuus[i] = num(h.diffuse_radiation?.[t]);
       const w = wbgtUur(times[t], pts[k].lat, pts[k].lon, ta, rh, v, S, p);
-      if (!w) { A.ta[i] = A.rh[i] = A.wind10[i] = A.straling[i] = A.wbgt_zon[i] = A.wbgt_schaduw[i] = NaN; leeg++; continue; }
+      if (!w) { A.ta[i] = A.rh[i] = A.wind10[i] = A.straling[i] = A.wbgt_zon[i] = A.wbgt_schaduw[i] = NaN; if (t >= off) leeg++; continue; }
       A.ta[i] = ta; A.rh[i] = rh; A.wind10[i] = v; A.straling[i] = Math.max(0, S); A.wbgt_zon[i] = w[0]; A.wbgt_schaduw[i] = w[1];
     }
   }
   const schaal = { wbgt_zon: 100, wbgt_schaduw: 100, ta: 100, rh: 10, wind10: 100, straling: 10 };
-  const data = {}; for (const k of Object.keys(schaal)) data[k] = encode16(A[k], schaal[k]);
-  log("uurwaarden klaar:", nt, "uren,", leeg, "lege waarden");
+  const data = {}; for (const k of Object.keys(schaal)) data[k] = encode16(A[k].subarray(off * nc), schaal[k]);
+  log("uurwaarden klaar:", nt - off, "uren,", leeg, "lege waarden (en", off, "uren van de vorige dag voor het archief)");
   LAATSTE_UUR = { times, A, X, pts, idx };
   return {
     formaat: "wbgt-be-1", bron: "ECMWF IFS HRES (9 km) via Open-Meteo", model: "ecmwf_ifs", run, aangemaakt: new Date().toISOString(),
     raster: { nx: GRID_H.nx, lon0: GRID_H.lon0, lat0: GRID_H.lat0, dlon: GRID_H.dlon, dlat: GRID_H.dlat },
-    cellen: idx, tijden: times.map((d) => d.toISOString()), schaal, data,
+    cellen: idx, tijden: times.slice(off).map((d) => d.toISOString()), schaal, data,
     licentie: "ECMWF-gegevens CC BY 4.0, via Open-Meteo (open-meteo.com, CC BY 4.0)"
   };
 }
@@ -269,6 +276,7 @@ function archiveer(dir, run, U, st) {
     const mr = ["run_utc;dag;dagen_vooruit;cel;max_zon;max_schaduw"];
     for (const dag of Object.keys(mx).sort()) {
       const M = mx[dag], vooruit = Math.round((Date.parse(dag) - runDag0) / 86400000);
+      if (vooruit < 0) continue; // de vorige dag (alleen opgehaald voor de reeks)
       for (let k = 0; k < nc; k++) if (M[2][k] >= 6) mr.push(stamp + ";" + dag + ";" + vooruit + ";" + idx[k] + ";" + komma(M[0][k], 1) + ";" + komma(M[1][k], 1));
     }
     if (mr.length > 1) { schrijfGz(path.join(dir, "maxima_" + stamp + ".csv.gz"), mr.join("\n") + "\n"); uit.push("maxima_" + stamp + ".csv.gz"); log("archief: maxima", mr.length - 1, "rijen"); }
