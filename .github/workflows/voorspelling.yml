@@ -1,7 +1,8 @@
 name: WBGT-voorspelling
 
 # Vier keer per uur kijken of er een nieuwe ECMWF-run is (GitHub laat geplande runs bij drukte soms vallen);
-# alleen bij een nieuwe run rekenen en publiceren.
+# alleen bij een nieuwe run rekenen en publiceren. Elke keer ook nagaan of er een nieuwe ALARO-run van het KMI
+# is voor het archief.
 # De site staat op GitHub Pages (Settings > Pages > Source: GitHub Actions).
 on:
   schedule:
@@ -56,16 +57,27 @@ jobs:
           FORCE: ${{ inputs.force }}
           OPEN_METEO_APIKEY: ${{ secrets.OPEN_METEO_APIKEY }}
           ARCHIEF_DIR: archief-tmp
+      # ALARO van het KMI: alleen voor het archief (de site gebruikt het niet); bewaart de runs die nog niet in de
+      # maandrelease staan. Een fout hier houdt de voorspelling niet tegen.
+      - id: alaro
+        name: ALARO-runs voor het archief
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: node scripts/alaro.mjs
+        env:
+          ARCHIEF_DIR: archief-tmp
+          GH_TOKEN: ${{ github.token }}
       # archief als bijlagen bij een release per maand; mislukt dit, dan wordt de voorspelling toch gepubliceerd,
       # maar blijft archief_status.json staan, zodat de volgende modelrun de tijdreeks aanvult
+      # (ALARO-runs die niet bewaard raakten, worden de volgende keer opnieuw geprobeerd zolang het KMI ze heeft)
       - name: Archief bewaren als release
-        if: steps.bouw.outputs.archief == 'true'
+        if: ${{ !cancelled() && (steps.bouw.outputs.archief == 'true' || steps.alaro.outputs.archief == 'true') }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if ! bash scripts/archief_upload.sh archief-tmp; then
             echo "::warning::archief niet (volledig) bewaard; de volgende modelrun vult de tijdreeks aan"
-            cp archief-tmp/status_vorig.json _site/archief_status.json
+            if [ -f archief-tmp/status_vorig.json ] && [ -d _site ]; then cp archief-tmp/status_vorig.json _site/archief_status.json; fi
           fi
       - if: steps.bouw.outputs.changed == 'true'
         uses: actions/upload-pages-artifact@v3

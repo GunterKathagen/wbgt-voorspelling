@@ -215,7 +215,7 @@ async function bouwEns(H, run, wait) {
   };
 }
 
-// ---------- archief: tijdreeks, daguren tot dag 7 en daagmaxima ----------
+// ---------- archief: tijdreeks, daguren tot dag 7 en dagmaxima ----------
 // De bestanden komen niet in de repository maar als bijlagen bij een release per maand (archief-JJJJ-MM);
 // scripts/archief_upload.sh zet ze daar en maakt na elk jaar één zip (archief-JJJJ). Releasebestanden staan buiten
 // de git-geschiedenis, zodat de repository niet groeit. De bestanden van een run worden achteraf niet gewijzigd.
@@ -261,7 +261,7 @@ function archiveer(dir, run, U, st) {
       for (let k = 0; k < nc; k++) vr.push(rij(d, t * nc + k, k, vooruit));
     });
     if (vr.length > 1) { schrijfGz(path.join(dir, "vooruit_" + stamp + ".csv.gz"), vr.join("\n") + "\n"); uit.push("vooruit_" + stamp + ".csv.gz"); log("archief: vooruit", vr.length - 1, "rijen"); }
-    // daagmaxima
+    // dagmaxima
     const mx = {};
     times.forEach((d, t) => {
       const hr = hourOf(d); if (hr < 8 || hr > 18) return;
@@ -341,5 +341,8 @@ export async function main(env = process.env) {
   log("klaar", fout ? "(met " + fout + " fout(en), zie de waarschuwingen)" : "");
 }
 function setOutput(env, k, v) { if (env.GITHUB_OUTPUT) fs.appendFileSync(env.GITHUB_OUTPUT, k + "=" + v + "\n"); }
+
+// hulpfuncties die scripts/alaro.mjs gebruikt, zodat beide archieven dezelfde cellen, tijden en WBGT-berekening hebben
+export { cellsFor, GRID_H, wbgtUur, komma, fLokaal, schrijfGz, log, sleep, setOutput };
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) main().catch((e) => { console.error(e); process.exit(1); });

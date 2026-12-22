@@ -10,6 +10,7 @@ Dit project berekent automatisch de voorspelde WBGT (Wet Bulb Globe Temperature)
 - De WBGT wordt berekend volgens Liljegren et al. (2008), met dezelfde code als in de tool (`scripts/wbgt.mjs`).
 - De tool (`site/index.html`) en de twee bestanden worden samen gepubliceerd. Een testversie (`site/test.html`, op de site `test.html`) staat ernaast zolang ze in de repository zit; ze gebruikt dezelfde bestanden. Bezoekers lezen alleen die bestanden en spreken Open-Meteo zelf niet aan. Het verbruik hangt dus niet af van het aantal bezoekers.
 - Na elke nieuwe HRES-run bewaart de taak een deel van de voorspelling als archief: per uur de meest recente waarden voor alle punten (WBGT en alle weergegevens), en voor de runs van 00 en 12 UTC alle daguren tot dag 7 en de hoogste WBGT per dag. De bestanden komen als bijlagen bij een release per maand (Archief JJJJ-MM), en in het nieuwe jaar maakt de taak één zip van het vorige jaar (Archief JJJJ). Releasebestanden staan buiten de git-geschiedenis, zodat de repository zelf niet groeit. GitHub legt per bestand een grens van 2 GiB en per release 1000 bestanden op (een maand telt er ongeveer 250), en geen grens op de totale grootte. Verwacht ongeveer 250 tot 500 MB per jaar. Uitleg in `archief/LEESMIJ.md`.
+- Elke keer kijkt de taak ook of het KMI een nieuwe run van ALARO heeft (runs van 00, 06, 12 en 18 UTC, tot 60 uur vooruit). Die runs komen alleen in het archief, voor dezelfde 479 punten en met dezelfde WBGT-berekening, om ALARO en ECMWF later te kunnen vergelijken (`analyse/vergelijk.py`, ook met de metingen van de KMI-stations). De site en de tool gebruiken ALARO niet. Het KMI houdt alleen de laatste runs bij (ongeveer een dag); de taak bewaart wat nog niet in de maandrelease staat.
 - Mislukt een stap, dan blijft het vorige bestand online. Lukt er niets, dan wordt de run als mislukt gemeld en krijgt de eigenaar van de repository een e-mail van GitHub.
 
 ## Verbruik bij Open-Meteo
@@ -34,7 +35,7 @@ Neem je een plan bij Open-Meteo, zet de sleutel dan als geheim in de repository:
 - In een publieke repository schakelt GitHub geplande taken uit na 60 dagen zonder activiteit in de repository. De uurlijkse runs tellen niet als activiteit. Daarom zet de taak op de eerste van elke maand een lege wijziging ("keepalive") in de repository. Valt de taak toch stil, dan verwittigt GitHub vooraf; zet ze dan weer aan onder **Actions**.
 - Geplande taken starten bij drukte soms later dan gepland of worden overgeslagen. Met de hand starten kan altijd: **Actions > WBGT-voorspelling > Run workflow**.
 - GitHub-servers delen hun IP-adressen met andere gebruikers, en Open-Meteo telt per IP-adres. Een run kan daardoor op een limiet botsen die anderen al gebruikt hebben. Het script probeert dan opnieuw en houdt anders het vorige bestand. Een afspraak met Open-Meteo of een betalend plan lost dat op.
-- Gegevens: ECMWF (CC BY 4.0), via Open-Meteo (open-meteo.com, CC BY 4.0). De bronvermelding staat in de tool.
+- Gegevens: ECMWF (CC BY 4.0), via Open-Meteo (open-meteo.com, CC BY 4.0). De bronvermelding staat in de tool. Voor het archief ook ALARO en de metingen van de automatische stations: KMI (opendata.meteo.be, CC BY 4.0).
 - De voorspelling is niet gekalibreerd of getoetst aan gemeten WBGT. Het vooruitzicht uit het ensemble is experimenteel.
 
 ## Lokaal testen
@@ -56,3 +57,7 @@ Open daarna `http://localhost:8000`. Een rechtstreeks geopend bestand (`file://`
 - `.github/workflows/voorspelling.yml`: de geplande taak en de publicatie op GitHub Pages
 - `archief/LEESMIJ.md`: uitleg bij het archief (de bestanden zelf staan bij de releases)
 - `scripts/archief_upload.sh`, `scripts/archief_jaar.sh`: zetten het archief bij de releases en maken de jaarzip
+- `scripts/alaro.mjs`: bewaart de ALARO-runs van het KMI in het archief
+- `scripts/grib1.mjs`: leest de GRIB-bestanden van ALARO (editie 1, eenvoudige verpakking)
+- `scripts/wbgt_csv.mjs`: WBGT voor een CSV-bestand met uurwaarden (voor de metingen in de vergelijking)
+- `analyse/vergelijk.py`: vergelijkt ECMWF, ALARO en de metingen van de KMI-stations; gebruik: `python analyse/vergelijk.py <map met archiefbestanden> --metingen`

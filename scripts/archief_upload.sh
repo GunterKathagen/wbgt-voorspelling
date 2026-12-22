@@ -9,7 +9,7 @@ while IFS=$'\t' read -r rel file; do
   [ -n "$rel" ] || continue
   if ! gh release view "$rel" >/dev/null 2>&1; then
     gh release create "$rel" --target main --latest=false --title "Archief ${rel#archief-}" \
-      --notes "Archief van de WBGT-voorspelling voor ${rel#archief-}: tijdreeks per uur, daguren tot dag 7 en daagmaxima. Uitleg in LEESMIJ.md. Gegevens: ECMWF (CC BY 4.0) via Open-Meteo (CC BY 4.0)."
+      --notes "Archief van de WBGT-voorspelling voor ${rel#archief-}: tijdreeks per uur, daguren tot dag 7 en dagmaxima (ECMWF), en de runs van ALARO (KMI). Uitleg in LEESMIJ.md. Gegevens: ECMWF (CC BY 4.0) via Open-Meteo (CC BY 4.0); ALARO: KMI (CC BY 4.0)."
     echo "release $rel aangemaakt"
   fi
   gh release upload "$rel" "$DIR/$file" --clobber
