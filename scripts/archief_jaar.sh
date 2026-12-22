@@ -12,7 +12,7 @@ W=$(mktemp -d); Z="$W/archief-$VORIG.zip"
 for m in $maanden; do gh release download "$m" -D "$W/data/${m#archief-}"; done
 (cd "$W/data" && zip -q -r -0 "$Z" .)
 gh release create "archief-$VORIG" "$Z" --target main --latest=false --title "Archief $VORIG (volledig jaar)" \
-  --notes "Alle archiefbestanden van $VORIG in één zip, per maand in een eigen map. Uitleg in LEESMIJ.md. Gegevens: ECMWF (CC BY 4.0) via Open-Meteo (CC BY 4.0)."
+  --notes "Alle archiefbestanden van $VORIG in één zip, per maand in een eigen map. Uitleg in LEESMIJ.md. Gegevens: ECMWF (CC BY 4.0) via Open-Meteo (CC BY 4.0); ALARO: KMI (CC BY 4.0)."
 want=$(stat -c %s "$Z")
 got=$(gh release view "archief-$VORIG" --json assets -q '.assets[] | select(.name=="archief-'"$VORIG"'.zip") | .size')
 if [ "$got" != "$want" ]; then

@@ -12,8 +12,10 @@ function ibm(b, o) {                                                            
   return m === 0 ? 0 : s * (m / 16777216) * Math.pow(16, e);
 }
 
-// geeft een lijst berichten: { param, tabel, centrum, niveautype, niveau, stap, eenheid, Ni, Nj, lat1, lon1, lat2, lon2, jPositief, waarden, bits, E, D }
-export function leesGrib1(buf) {
+// geeft een lijst berichten: { param, tabel, centrum, niveautype, niveau, stap, Ni, Nj, lat1, lon1, lat2, lon2, jPositief, waarden, bits, E, D, kwant }
+// houd (optioneel): functie die op de kop van een bericht ({ niveautype, niveau, stap }) beslist of het gelezen wordt;
+// zo worden berichten die niet nodig zijn (bv. hogere drukniveaus) niet uitgepakt
+export function leesGrib1(buf, houd = null) {
   const b = buf instanceof Uint8Array ? buf : new Uint8Array(buf), uit = [];
   let o = 0;
   while (o < b.length) {
@@ -33,6 +35,7 @@ export function leesGrib1(buf) {
     let stap = tri === 10 ? P1 * 256 + P2 : (tri >= 2 && tri <= 5 ? P2 : P1);
     if (eenheid === 0) stap /= 60; else if (eenheid !== 1) throw new Error("GRIB: tijdseenheid " + eenheid);
     const D = s16(b, p + 26);
+    if (houd && !houd({ niveautype: b[p + 9], niveau: u16(b, p + 10), stap })) { o += lengte; continue; }
     // sectie 2 (GDS)
     const g = p + pl, gl = u24(b, g);
     if (b[g + 5] !== 0) throw new Error("GRIB: roostertype " + b[g + 5] + ", alleen een lengte-breedterooster");

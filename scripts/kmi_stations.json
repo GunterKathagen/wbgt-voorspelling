@@ -1,0 +1,103 @@
+{
+ "bron": "KMI, automatische weerstations (opendata.meteo.be, laag aws:aws_station, CC BY 4.0), opgehaald op 22 december 2026",
+ "stations": [
+  {
+   "code": 6414,
+   "naam": "BEITEM",
+   "lat": 50.904,
+   "lon": 3.122,
+   "hoogte": 24.8
+  },
+  {
+   "code": 6418,
+   "naam": "ZEEBRUGGE",
+   "lat": 51.348,
+   "lon": 3.202,
+   "hoogte": 12.1
+  },
+  {
+   "code": 6438,
+   "naam": "STABROEK",
+   "lat": 51.325,
+   "lon": 4.364,
+   "hoogte": 4.0
+  },
+  {
+   "code": 6447,
+   "naam": "UCCLE",
+   "lat": 50.797,
+   "lon": 4.358,
+   "hoogte": 100.6
+  },
+  {
+   "code": 6439,
+   "naam": "SINT-KATELIJNE-WAVER",
+   "lat": 51.075,
+   "lon": 4.525,
+   "hoogte": 8.3
+  },
+  {
+   "code": 6434,
+   "naam": "MELLE",
+   "lat": 50.98,
+   "lon": 3.816,
+   "hoogte": 15.0
+  },
+  {
+   "code": 6459,
+   "naam": "ERNAGE",
+   "lat": 50.582,
+   "lon": 4.689,
+   "hoogte": 159.2
+  },
+  {
+   "code": 6464,
+   "naam": "RETIE",
+   "lat": 51.221,
+   "lon": 5.027,
+   "hoogte": 21.5
+  },
+  {
+   "code": 6477,
+   "naam": "DIEPENBEEK",
+   "lat": 50.916,
+   "lon": 5.45,
+   "hoogte": 39.3
+  },
+  {
+   "code": 10101002,
+   "naam": "DE HAAN",
+   "lat": 51.28,
+   "lon": 3.074,
+   "hoogte": 3.66
+  },
+  {
+   "code": 6455,
+   "naam": "DOURBES",
+   "lat": 50.096,
+   "lon": 4.595,
+   "hoogte": 234.8
+  },
+  {
+   "code": 6472,
+   "naam": "HUMAIN",
+   "lat": 50.194,
+   "lon": 5.255,
+   "hoogte": 295.3
+  },
+  {
+   "code": 6494,
+   "naam": "MONT RIGI",
+   "lat": 50.511,
+   "lon": 6.073,
+   "hoogte": 673.2
+  },
+  {
+   "code": 6484,
+   "naam": "BUZENOL",
+   "lat": 49.62,
+   "lon": 5.587,
+   "hoogte": 323.9
+  }
+ ]
+}

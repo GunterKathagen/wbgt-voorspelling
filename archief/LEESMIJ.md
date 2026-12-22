@@ -31,7 +31,12 @@ Naast ECMWF bewaart de taak ook de runs van ALARO, het model van het KMI, om de 
   - `tijd_utc`, `tijd_brussel`, `stap` (uren na het begin van de run), `cel`
   - `wbgt_zon`, `wbgt_schaduw`, `ta`, `rh`, `wind10`, `straling`, `druk`: zoals in `reeks`, met dezelfde berekening
   - `straling_kwant`: de afrondingsstap van de straling in dat uur (W/m²), zie hieronder
+  - `bewolking`: totale bewolking op dat moment (%)
+  - `t950`, `t925`, `t900`, `t850`: temperatuur op 950, 925, 900 en 850 hPa (°C), om achteraf een hoogtecorrectie met het werkelijke temperatuurverloop in de hoogte te kunnen doen
+- `alaro_stations_<run>.csv.gz`: dezelfde uren en kolommen op de plaats van de automatische KMI-stations, met `code`, `station`, `hoogte_station` (m) en `hoogte_alaro` (hoogte van het ALARO-rooster op die plaats, m) in plaats van `cel`. Bedoeld om ALARO achteraf met de metingen te vergelijken zonder via het celmidden te gaan; ook dit zijn waarden zonder hoogtecorrectie.
 - `cellen_alaro.csv`: per cel de hoogte van het ALARO-rooster op die plaats (m).
+
+Het stationsbestand en de kolommen `bewolking` en `t950` tot `t850` bestaan vanaf de runs die op 22 december 2026 nog op de server van het KMI stonden; het eerste ALARO-bestand (21 december 2026, 06 UTC) heeft ze niet.
 
 Het KMI levert ALARO op een rooster van ongeveer 4 km (0,053 bij 0,035 graden). De waarden zijn bilineair geïnterpoleerd naar het midden van elke cel, zonder correctie voor de hoogte; Open-Meteo corrigeert de temperatuur van ECMWF wel naar de hoogte van het punt. Een verschil in temperatuur tussen de twee modellen kan dus deels van de hoogte komen, vooral in de Ardennen. Temperatuur, relatieve vochtigheid en wind (uit de twee componenten op 10 m) komen rechtstreeks uit het model. De druk aan het oppervlak is afgeleid uit de druk op zeeniveau en de hoogte van het rooster. De straling is in het model opgeteld sinds het begin van de run; het uurgemiddelde is het verschil tussen twee opeenvolgende uren gedeeld door 3600. Het KMI bewaart die optelling met 8 bits per waarde, zodat het uurgemiddelde op `straling_kwant` afgerond is: in december 1 tot 9 W/m², in de zomer naar schatting enkele tientallen W/m², vooral verder in de run. Negatieve verschillen door die afronding staan op 0.
 
