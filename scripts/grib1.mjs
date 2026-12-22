@@ -12,7 +12,7 @@ function ibm(b, o) {                                                            
   return m === 0 ? 0 : s * (m / 16777216) * Math.pow(16, e);
 }
 
-// geeft een lijst berichten: { param, tabel, centrum, niveautype, niveau, stap, Ni, Nj, lat1, lon1, lat2, lon2, jPositief, waarden, bits, E, D, kwant }
+// geeft een lijst berichten: { param, tabel, centrum, proces (code van het model of de modelversie), niveautype, niveau, stap, Ni, Nj, lat1, lon1, lat2, lon2, jPositief, waarden, bits, E, D, kwant }
 // houd (optioneel): functie die op de kop van een bericht ({ niveautype, niveau, stap }) beslist of het gelezen wordt;
 // zo worden berichten die niet nodig zijn (bv. hogere drukniveaus) niet uitgepakt
 export function leesGrib1(buf, houd = null) {
@@ -72,7 +72,7 @@ export function leesGrib1(buf, houd = null) {
         }
       }
     }
-    uit.push({ param: b[p + 8], tabel: b[p + 3], centrum: b[p + 4], niveautype: b[p + 9], niveau: u16(b, p + 10), stap, tri,
+    uit.push({ param: b[p + 8], tabel: b[p + 3], centrum: b[p + 4], proces: b[p + 5], niveautype: b[p + 9], niveau: u16(b, p + 10), stap, tri,
       Ni, Nj, lat1, lon1, lat2, lon2, jPositief: !!(scan & 0x40), waarden: w, bits, E, D, kwant: bits ? fE * fD : 0 });
     o += lengte;
   }

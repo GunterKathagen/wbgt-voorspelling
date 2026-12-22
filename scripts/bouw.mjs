@@ -23,8 +23,9 @@ import WBGT from "./wbgt.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const BELGIE = JSON.parse(fs.readFileSync(path.join(HERE, "belgie.json"), "utf8"));
 const VARS = ["temperature_2m", "relative_humidity_2m", "wind_speed_10m", "shortwave_radiation", "surface_pressure"];
-// voor de uurwaarden ook de gegevens die alleen in het archief komen (blijft onder 10 variabelen: geen extra kost)
-const VARS_H = [...VARS, "dew_point_2m", "direct_radiation", "diffuse_radiation"];
+// voor de uurwaarden ook de gegevens die alleen in het archief komen; 10 variabelen is het maximum dat Open-Meteo
+// nog als één aanvraag telt (meer telt zwaarder mee voor de limieten)
+const VARS_H = [...VARS, "dew_point_2m", "direct_radiation", "diffuse_radiation", "cloud_cover", "surface_temperature"];
 const AW = [29, 26, 22, 18]; // actiewaarden art. V.1-3, § 2, tweede lid
 const GRID_H = { nx: 33, ny: 27, lon0: 2.5, lat0: 51.55, dlon: 0.12, dlat: 0.08 };    // ongeveer 8,5 op 8,9 km
 const GRID_E = { nx: 17, ny: 9, lon0: 2.375, lat0: 51.625, dlon: 0.25, dlat: 0.25 };  // rooster van het ECMWF-ensemble
@@ -130,7 +131,8 @@ async function bouwUur(H, run) {
   const off = Math.max(0, nt - DAGEN_H * 24);
   if (nt < DAGEN_H * 24 || times[off].getUTCHours() !== 0) throw new Error("uurwaarden: de reeks begint of eindigt niet zoals verwacht");
   const A = { wbgt_zon: new Float32Array(n), wbgt_schaduw: new Float32Array(n), ta: new Float32Array(n), rh: new Float32Array(n), wind10: new Float32Array(n), straling: new Float32Array(n) };
-  const X = { druk: new Float32Array(n), dauwpunt: new Float32Array(n), straling_direct: new Float32Array(n), straling_diffuus: new Float32Array(n) }; // alleen voor het archief
+  const X = { druk: new Float32Array(n), dauwpunt: new Float32Array(n), straling_direct: new Float32Array(n), straling_diffuus: new Float32Array(n),
+    bewolking: new Float32Array(n), t_oppervlak: new Float32Array(n) }; // alleen voor het archief
   const num = (x) => (x == null || !Number.isFinite(x) ? NaN : x);
   let leeg = 0;
   for (let k = 0; k < nc; k++) {
@@ -138,6 +140,7 @@ async function bouwUur(H, run) {
     for (let t = 0; t < nt; t++) {
       const i = t * nc + k, ta = h.temperature_2m?.[t], rh = h.relative_humidity_2m?.[t], v = h.wind_speed_10m?.[t], S = h.shortwave_radiation?.[t], p = h.surface_pressure?.[t];
       X.druk[i] = num(p); X.dauwpunt[i] = num(h.dew_point_2m?.[t]); X.straling_direct[i] = num(h.direct_radiation?.[t]); X.straling_diffuus[i] = num(h.diffuse_radiation?.[t]);
+      X.bewolking[i] = num(h.cloud_cover?.[t]); X.t_oppervlak[i] = num(h.surface_temperature?.[t]);
       const w = wbgtUur(times[t], pts[k].lat, pts[k].lon, ta, rh, v, S, p);
       if (!w) { A.ta[i] = A.rh[i] = A.wind10[i] = A.straling[i] = A.wbgt_zon[i] = A.wbgt_schaduw[i] = NaN; if (t >= off) leeg++; continue; }
       A.ta[i] = ta; A.rh[i] = rh; A.wind10[i] = v; A.straling[i] = Math.max(0, S); A.wbgt_zon[i] = w[0]; A.wbgt_schaduw[i] = w[1];
@@ -146,7 +149,9 @@ async function bouwUur(H, run) {
   const schaal = { wbgt_zon: 100, wbgt_schaduw: 100, ta: 100, rh: 10, wind10: 100, straling: 10 };
   const data = {}; for (const k of Object.keys(schaal)) data[k] = encode16(A[k].subarray(off * nc), schaal[k]);
   log("uurwaarden klaar:", nt - off, "uren,", leeg, "lege waarden (en", off, "uren van de vorige dag voor het archief)");
-  LAATSTE_UUR = { times, A, X, pts, idx };
+  // per punt de roostercel en de hoogte die Open-Meteo gebruikte (de temperatuur is naar die hoogte gecorrigeerd)
+  const model = res.map((r) => ({ lat: num(r.latitude), lon: num(r.longitude), hoogte: num(r.elevation) }));
+  LAATSTE_UUR = { times, A, X, pts, idx, model };
   return {
     formaat: "wbgt-be-1", bron: "ECMWF IFS HRES (9 km) via Open-Meteo", model: "ecmwf_ifs", run, aangemaakt: new Date().toISOString(),
     raster: { nx: GRID_H.nx, lon0: GRID_H.lon0, lat0: GRID_H.lat0, dlon: GRID_H.dlon, dlat: GRID_H.dlat },
@@ -222,7 +227,10 @@ async function bouwEns(H, run, wait) {
 //   reeks_<run>.csv.gz  : per uur de meest recente voorspelling (vanaf het vorige bewaarde uur tot run + 5 uur)
 //   vooruit_<run>.csv.gz: alleen 00 en 12 UTC; alle daguren (8 tot 18 uur Brussel) tot dag 7, met alle weergegevens
 //   maxima_<run>.csv.gz : alleen 00 en 12 UTC; per dag de hoogste WBGT (8 tot 18 uur Brussel) tot dag 7
-// CSV met puntkomma en decimale komma (Belgische Excel); cellen.csv geeft de coördinaten per cel.
+//   ensemble_<run>.json.gz: alleen 00 en 12 UTC; het ensemblebestand zoals de site het publiceert (zie main)
+//   logboek.jsonl       : gebeurtenissen van deze taak, door scripts/logboek.mjs in logboek_JJJJ-MM.csv gezet
+// CSV met puntkomma en decimale komma (Belgische Excel); cellen.csv geeft de coördinaten per cel, met de roostercel
+// en de hoogte die Open-Meteo gebruikte.
 // Het laatst bewaarde uur staat in archief_status.json op de gepubliceerde site.
 const fLokaal = new Intl.DateTimeFormat("sv-SE", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const komma = (x, d) => (Number.isFinite(x) ? x.toFixed(d).replace(".", ",") : "");
@@ -230,15 +238,28 @@ function schrijfGz(file, tekst) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, zlib.gzipSync(Buffer.from(tekst, "utf8"), { level: 9 }));
 }
+// voegt bestanden toe aan de uploadlijst (release, bestand), zonder dubbels
+function voegToe(dir, paren) {
+  fs.mkdirSync(dir, { recursive: true });
+  const lp = path.join(dir, "upload.tsv"), oud = fs.existsSync(lp) ? fs.readFileSync(lp, "utf8").split("\n").filter(Boolean) : [];
+  fs.writeFileSync(lp, [...new Set([...oud, ...paren.map((p) => p.join("\t"))])].join("\n") + "\n");
+}
+// een regel voor het maandlogboek (scripts/logboek.mjs zet ze in logboek_JJJJ-MM.csv)
+function gebeurtenis(dir, g) {
+  fs.mkdirSync(dir, { recursive: true });
+  fs.appendFileSync(path.join(dir, "logboek.jsonl"), JSON.stringify({ tijd_utc: new Date().toISOString(), ...g }) + "\n");
+}
+// korte vingerafdruk van een tekst (FNV-1a), om veranderingen te herkennen
+function kort(t) { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, "0"); }
 function archiveer(dir, run, U, st) {
   if (!run || !U) return null;
   const R = Date.parse(run), stamp = run.slice(0, 13) + "Z", rel = "archief-" + run.slice(0, 7);
-  const { times, A, X, pts, idx } = U, nc = pts.length, uit = [];
+  const { times, A, X, pts, idx, model } = U, nc = pts.length, uit = [], tel = {};
   const volledig = [0, 12].includes(new Date(R).getUTCHours());
-  const KOP = "tijd_utc;tijd_brussel;cel;wbgt_zon;wbgt_schaduw;ta;rh;dauwpunt;wind10;straling;straling_direct;straling_diffuus;druk";
+  const KOP = "tijd_utc;tijd_brussel;cel;wbgt_zon;wbgt_schaduw;ta;rh;dauwpunt;wind10;straling;straling_direct;straling_diffuus;druk;bewolking;t_oppervlak";
   const rij = (d, i, k, extra) => d.toISOString().slice(0, 16) + "Z;" + fLokaal.format(d) + ";" + (extra !== undefined ? extra + ";" : "") + idx[k] + ";" + komma(A.wbgt_zon[i], 1) + ";" + komma(A.wbgt_schaduw[i], 1) + ";"
     + komma(A.ta[i], 1) + ";" + komma(A.rh[i], 0) + ";" + komma(X.dauwpunt[i], 1) + ";" + komma(A.wind10[i], 1) + ";" + komma(A.straling[i], 0) + ";"
-    + komma(X.straling_direct[i], 0) + ";" + komma(X.straling_diffuus[i], 0) + ";" + komma(X.druk[i], 1);
+    + komma(X.straling_direct[i], 0) + ";" + komma(X.straling_diffuus[i], 0) + ";" + komma(X.druk[i], 1) + ";" + komma(X.bewolking[i], 0) + ";" + komma(X.t_oppervlak[i], 1);
   fs.mkdirSync(dir, { recursive: true });
   // reeks
   if (st.laatste_run !== run) {
@@ -250,7 +271,7 @@ function archiveer(dir, run, U, st) {
       for (let k = 0; k < nc; k++) rijen.push(rij(d, t * nc + k, k));
       laatste = d.toISOString();
     });
-    if (laatste) { schrijfGz(path.join(dir, "reeks_" + stamp + ".csv.gz"), rijen.join("\n") + "\n"); uit.push("reeks_" + stamp + ".csv.gz"); st.laatste_uur = laatste; log("archief: reeks", rijen.length - 1, "rijen"); }
+    if (laatste) { schrijfGz(path.join(dir, "reeks_" + stamp + ".csv.gz"), rijen.join("\n") + "\n"); uit.push("reeks_" + stamp + ".csv.gz"); st.laatste_uur = laatste; tel.reeks = rijen.length - 1; log("archief: reeks", rijen.length - 1, "rijen"); }
   }
   if (volledig && st.laatste_run !== run) {
     // vooruit
@@ -260,7 +281,7 @@ function archiveer(dir, run, U, st) {
       const vooruit = Math.round((Date.parse(fDate.format(d)) - runDag0) / 86400000);
       for (let k = 0; k < nc; k++) vr.push(rij(d, t * nc + k, k, vooruit));
     });
-    if (vr.length > 1) { schrijfGz(path.join(dir, "vooruit_" + stamp + ".csv.gz"), vr.join("\n") + "\n"); uit.push("vooruit_" + stamp + ".csv.gz"); log("archief: vooruit", vr.length - 1, "rijen"); }
+    if (vr.length > 1) { schrijfGz(path.join(dir, "vooruit_" + stamp + ".csv.gz"), vr.join("\n") + "\n"); uit.push("vooruit_" + stamp + ".csv.gz"); tel.vooruit = vr.length - 1; log("archief: vooruit", vr.length - 1, "rijen"); }
     // dagmaxima
     const mx = {};
     times.forEach((d, t) => {
@@ -279,15 +300,20 @@ function archiveer(dir, run, U, st) {
       if (vooruit < 0) continue; // de vorige dag (alleen opgehaald voor de reeks)
       for (let k = 0; k < nc; k++) if (M[2][k] >= 6) mr.push(stamp + ";" + dag + ";" + vooruit + ";" + idx[k] + ";" + komma(M[0][k], 1) + ";" + komma(M[1][k], 1));
     }
-    if (mr.length > 1) { schrijfGz(path.join(dir, "maxima_" + stamp + ".csv.gz"), mr.join("\n") + "\n"); uit.push("maxima_" + stamp + ".csv.gz"); log("archief: maxima", mr.length - 1, "rijen"); }
+    if (mr.length > 1) { schrijfGz(path.join(dir, "maxima_" + stamp + ".csv.gz"), mr.join("\n") + "\n"); uit.push("maxima_" + stamp + ".csv.gz"); tel.maxima = mr.length - 1; log("archief: maxima", mr.length - 1, "rijen"); }
   }
   if (!uit.length) return null;
-  // cellen en uitleg gaan mee in elke maandrelease
-  fs.writeFileSync(path.join(dir, "cellen.csv"), "cel;lat;lon\n" + idx.map((c, k) => c + ";" + komma(pts[k].lat, 3) + ";" + komma(pts[k].lon, 3)).join("\n") + "\n");
+  // cellen en uitleg gaan mee in elke maandrelease; per cel ook de roostercel en de hoogte die Open-Meteo gebruikte
+  const m = model || [], cellen = "cel;lat;lon;lat_model;lon_model;hoogte_model\n" + idx.map((c, k) => c + ";" + komma(pts[k].lat, 3) + ";" + komma(pts[k].lon, 3) + ";"
+    + komma(m[k]?.lat, 4) + ";" + komma(m[k]?.lon, 4) + ";" + komma(m[k]?.hoogte, 0)).join("\n") + "\n";
+  fs.writeFileSync(path.join(dir, "cellen.csv"), cellen);
   uit.push("cellen.csv");
   const leesmij = path.join(HERE, "..", "archief", "LEESMIJ.md");
   if (fs.existsSync(leesmij)) { fs.copyFileSync(leesmij, path.join(dir, "LEESMIJ.md")); uit.push("LEESMIJ.md"); }
-  fs.writeFileSync(path.join(dir, "upload.tsv"), uit.map((f) => rel + "\t" + f).join("\n") + "\n");
+  voegToe(dir, uit.map((f) => [rel, f]));
+  gebeurtenis(dir, { bron: "ECMWF HRES", modelrun: stamp, resultaat: "bewaard",
+    rijen: (tel.reeks || 0) + (tel.vooruit || 0) + (tel.maxima || 0),
+    details: Object.entries(tel).map(([k, v]) => k + " " + v).join(", ") + ", roostercellen " + kort(cellen) });
   st.laatste_run = run; st.bijgewerkt = new Date().toISOString();
   return st;
 }
@@ -313,22 +339,38 @@ export async function main(env = process.env) {
   if (!needH && !needE && !push) { setOutput(env, "changed", "false"); log("niets nieuws, site blijft zoals ze is"); return; }
 
   let fout = 0, gebouwd = 0;
-  async function stap(need, prev, file, bouw) {
+  const ADIR = env.ARCHIEF_DIR || "archief-tmp";
+  async function stap(need, prev, file, bouw, bron) {
     if (need) {
-      try { fs.writeFileSync(path.join(OUT, file), JSON.stringify(await bouw())); gebouwd++; return; }
-      catch (e) { fout++; console.log("::warning::" + file + " niet vernieuwd: " + e.message + (prev ? " (vorige versie blijft staan)" : "")); }
+      try { const o = await bouw(); fs.writeFileSync(path.join(OUT, file), JSON.stringify(o)); gebouwd++; return o; }
+      catch (e) {
+        fout++; console.log("::warning::" + file + " niet vernieuwd: " + e.message + (prev ? " (vorige versie blijft staan)" : ""));
+        gebeurtenis(ADIR, { bron, resultaat: "fout", details: e.message }); setOutput(env, "archief", "true");
+      }
     }
     if (prev) fs.writeFileSync(path.join(OUT, file), JSON.stringify(prev));
+    return null;
   }
-  await stap(needH, prevH, "wbgt_voorspelling.json", () => bouwUur(H, runH));
+  await stap(needH, prevH, "wbgt_voorspelling.json", () => bouwUur(H, runH), "ECMWF HRES");
   let statusA = prevA;
   if (needH && LAATSTE_UUR) {
-    try { const st = archiveer(env.ARCHIEF_DIR || "archief-tmp", runH, LAATSTE_UUR, { ...prevA }); if (st) { statusA = st; fs.writeFileSync(path.join(env.ARCHIEF_DIR || "archief-tmp", "status_vorig.json"), JSON.stringify(prevA) + "\n"); setOutput(env, "archief", "true"); } }
-    catch (e) { console.log("::warning::archief niet bijgewerkt: " + e.message); }
+    try { const st = archiveer(ADIR, runH, LAATSTE_UUR, { ...prevA }); if (st) { statusA = st; fs.writeFileSync(path.join(ADIR, "status_vorig.json"), JSON.stringify(prevA) + "\n"); setOutput(env, "archief", "true"); } }
+    catch (e) { console.log("::warning::archief niet bijgewerkt: " + e.message); gebeurtenis(ADIR, { bron: "ECMWF HRES", modelrun: runH, resultaat: "fout", details: "archief: " + e.message }); setOutput(env, "archief", "true"); }
   }
   fs.writeFileSync(path.join(OUT, "archief_status.json"), JSON.stringify(statusA, null, 1) + "\n");
   if (needH && needE && wait) await sleep(65000);
-  await stap(needE, prevE, "wbgt_ensemble.json", () => bouwEns(H, runE, wait));
+  const ens = await stap(needE, prevE, "wbgt_ensemble.json", () => bouwEns(H, runE, wait), "ECMWF-ensemble");
+  // het ensemble zoals gepubliceerd ook in het archief: Open-Meteo bewaart de afzonderlijke leden maar enkele dagen,
+  // zodat de percentielen achteraf niet meer te berekenen zijn
+  if (ens && ens.run) {
+    try {
+      const stamp = ens.run.slice(0, 13) + "Z", naam = "ensemble_" + stamp + ".json.gz", rel = "archief-" + ens.run.slice(0, 7);
+      schrijfGz(path.join(ADIR, naam), JSON.stringify(ens));
+      voegToe(ADIR, [[rel, naam]]);
+      gebeurtenis(ADIR, { bron: "ECMWF-ensemble", modelrun: stamp, resultaat: "bewaard", rijen: ens.cellen?.length || 0, details: (ens.dagen?.length || 0) + " dagen, " + (ens.leden || "?") + " leden" });
+      setOutput(env, "archief", "true"); log("archief:", naam);
+    } catch (e) { console.log("::warning::ensemble niet in het archief: " + e.message); }
+  }
   fs.copyFileSync(path.join(HERE, "..", "site", "index.html"), path.join(OUT, "index.html"));
   // testversie van de tool, naast de gewone (alleen als het bestand bestaat)
   const testp = path.join(HERE, "..", "site", "test.html");
@@ -343,6 +385,6 @@ export async function main(env = process.env) {
 function setOutput(env, k, v) { if (env.GITHUB_OUTPUT) fs.appendFileSync(env.GITHUB_OUTPUT, k + "=" + v + "\n"); }
 
 // hulpfuncties die scripts/alaro.mjs gebruikt, zodat beide archieven dezelfde cellen, tijden en WBGT-berekening hebben
-export { cellsFor, GRID_H, wbgtUur, komma, fLokaal, schrijfGz, log, sleep, setOutput };
+export { cellsFor, GRID_H, wbgtUur, komma, fLokaal, schrijfGz, log, sleep, setOutput, voegToe, gebeurtenis };
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) main().catch((e) => { console.error(e); process.exit(1); });

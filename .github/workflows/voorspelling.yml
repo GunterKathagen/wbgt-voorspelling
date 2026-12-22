@@ -67,11 +67,20 @@ jobs:
         env:
           ARCHIEF_DIR: archief-tmp
           GH_TOKEN: ${{ github.token }}
+      # logboek van de maand (logboek_JJJJ-MM.csv): wat deze taak bewaarde of oversloeg, met commit en taaknummer
+      - id: logboek
+        name: Logboek van het archief
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: node scripts/logboek.mjs
+        env:
+          ARCHIEF_DIR: archief-tmp
+          GH_TOKEN: ${{ github.token }}
       # archief als bijlagen bij een release per maand; mislukt dit, dan wordt de voorspelling toch gepubliceerd,
       # maar blijft archief_status.json staan, zodat de volgende modelrun de tijdreeks aanvult
       # (ALARO-runs die niet bewaard raakten, worden de volgende keer opnieuw geprobeerd zolang het KMI ze heeft)
       - name: Archief bewaren als release
-        if: ${{ !cancelled() && (steps.bouw.outputs.archief == 'true' || steps.alaro.outputs.archief == 'true') }}
+        if: ${{ !cancelled() && (steps.bouw.outputs.archief == 'true' || steps.alaro.outputs.archief == 'true' || steps.logboek.outputs.archief == 'true') }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
