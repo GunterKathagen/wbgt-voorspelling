@@ -50,7 +50,7 @@ Open daarna `http://localhost:8000`. Een rechtstreeks geopend bestand (`file://`
 ## Inhoud
 
 - `site/index.html`: de hittetool
-- `site/test.html`: testversie van de hittetool (tab 4, meerdere werkposten); niet de gewone tool
+- `site/test.html`: testversie van de hittetool (opbouw in lagen, tab 4 met meerdere werkposten, hoogtecorrectie per plaats, hitte-incident); niet de gewone tool
 - `scripts/bouw.mjs`: haalt de gegevens op, berekent de WBGT en schrijft de twee bestanden
 - `scripts/wbgt.mjs`: WBGT-berekening volgens Liljegren et al. (2008)
 - `scripts/belgie.json`: omtrek van België, om de rasterpunten te kiezen
