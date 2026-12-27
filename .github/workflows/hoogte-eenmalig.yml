@@ -1,0 +1,24 @@
+name: Hoogte eenmalig berekenen
+on:
+  push:
+    branches: [hoogte-eenmalig]
+    paths: ["analyse/hoogte/hoogte.py", ".github/workflows/hoogte-eenmalig.yml"]
+permissions:
+  contents: write
+jobs:
+  hoogte:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q numpy rasterio
+      - run: python analyse/hoogte/hoogte.py
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add analyse/hoogte/uit_punten.csv analyse/hoogte/uit_raster.i2.gz
+          git commit -m "Hoogte: uitkomst van de eenmalige berekening"
+          git push
